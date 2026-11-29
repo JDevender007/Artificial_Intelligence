@@ -1,0 +1,44 @@
+{
+  "source": "SQuAD 2.0 (CC BY-SA 4.0)",
+  "dev_corpus": {
+    "articles": 35,
+    "paragraphs": 1204,
+    "questions": 11873,
+    "unanswerable_frac": 0.5007159100480081,
+    "answer_words_mean": 3.2024291497975708,
+    "paragraph_words_mean": 126.57308970099668,
+    "paragraph_words_p95": 223.8499999999999
+  },
+  "train_corpus": {
+    "articles": 442,
+    "paragraphs": 19035,
+    "questions": 130319,
+    "unanswerable_frac": 0.3337809528925176,
+    "answer_words_mean": 3.1627716796627543,
+    "paragraph_words_mean": 116.58550039401104,
+    "paragraph_words_p95": 209.0
+  },
+  "dropped_spans": {
+    "dev": 0,
+    "train": 0
+  },
+  "val": {
+    "articles": 8,
+    "pool": 3015,
+    "questions": 300,
+    "unanswerable_frac": 0.44333333333333336,
+    "answer_words_mean": 2.37125748502994
+  },
+  "test": {
+    "articles": 27,
+    "pool": 8858,
+    "questions": 1000,
+    "unanswerable_frac": 0.53,
+    "answer_words_mean": 3.678723404255319
+  },
+  "train_sample": {
+    "questions": 3000,
+    "unanswerable_frac": 0.32366666666666666,
+    "answer_words_mean": 3.0965993100049287
+  }
+}

@@ -4,7 +4,9 @@
 
 Open-book question answering that answers only from retrieved passages, cites the passage it used, and abstains when the corpus does not contain the answer. The point is not "a RAG demo": it is a **controlled four-way comparison** — base model, prompt-only, RAG, and a QLoRA fine-tune — on the same held-out questions, scored with the same metrics.
 
-> **Status:** code, configs, tests and CI are complete (15 tests, ruff clean). The full run (`configs/squad.yaml`) has **not finished yet**, so this README has no results table. Nothing here is estimated: the numbers appear only from `reports/` after a run.
+> **Status:** complete. The full run (`configs/squad.yaml`) finished on a Kaggle T4 and its outputs are committed under [`reports/kaggle_t4/`](reports/kaggle_t4/). Every number below is copied from those files.
+
+**Headline:** on 1,000 held-out SQuAD 2.0 questions (53% unanswerable), the RAG-trained QLoRA reader (`rag_ft`) reaches **F1 0.719 ± 0.011** (3 seeds). Plain RAG with the same 1.5B model gets 0.257, and closed-book prompting gets 0.302. Paired bootstrap vs `rag`: +0.462, CI [+0.429, +0.494]. Citations name a passage that contains the answer 95% of the time, against 38% for plain RAG. The honest negative: **plain RAG scored lower than prompting with no retrieval**. Retrieval found the right passage 95.5% of the time, but the untuned reader answered nearly every unanswerable question.
 
 ## Problem and success criteria
 
@@ -60,10 +62,10 @@ flowchart LR
 
 Design choices, one recommendation each:
 
-- **Retrieve 5 passages, not 20** — a 1.5B model's 32-token answer degrades with distractor count faster than recall@20 helps; 5 is chosen by validation recall@5.
-- **Hybrid + rerank as the default**, not dense-only — BM25 wins on rare entities (species, numbers) and the reranker fixes most of dense's ordering errors.
+- **Retrieve 5 passages, not 20.** A 1.5B reader is assumed to degrade with more distractors. k_context was fixed in advance, not ablated; only recall@k was measured.
+- **The retrieval setup is chosen by the pipeline, not by hand.** All 8 chunker × method combinations run on validation, and the best recall@5 wins. This run chose **window + hybrid** (val recall@5 0.940, MRR@10 0.816). The reranker was a candidate, not a default, and it lost.
 - **Abstain by prompt + a fixed rule, not by a trained classifier** — one fewer model to fail silently, and the false-abstain rate makes the cost visible.
-- **QLoRA r=16 on all projections** — on a T4 with 1.5B parameters, full fine-tuning is impossible and r=8 underfits the citation behaviour.
+- **QLoRA r=16 on all projections.** It trains 18.5M of 907M parameters (2%) in 4-bit on a T4. Other ranks were not tried.
 - **`p_drop_gold=0.2` in the RAG fine-tune** — 20% of answerable training examples are given without their gold passage, so the model learns to abstain instead of hallucinating when retrieval misses.
 
 ## Repository layout
@@ -75,6 +77,8 @@ Design choices, one recommendation each:
 ├── scripts/            run_experiment.py  ask.py  make_notebook.py
 ├── tests/              test_retrieval, test_text_metrics, test_pipeline (fake backends, no downloads)
 ├── notebooks/          kaggle_run.ipynb  (thin wrapper: clone -> install -> smoke -> full)
+├── reports/kaggle_t4/  committed run: squad/ (full) and smoke/, env.txt, versions.txt
+├── docs/               CAREER.md  DEMO_SCRIPT.md  INTERVIEW.md
 ├── pyproject.toml  requirements.txt  requirements-gpu.txt  requirements-dev.txt  requirements-ci.txt
 └── README.md
 ```
@@ -115,11 +119,76 @@ Paper-mill sanity check with no downloads at all (synthetic SQuAD-format files, 
 python scripts\run_experiment.py --config configs\test.yaml
 ```
 
-`torch` is **not** pinned: the CUDA build comes from the Kaggle/Colab image. After a successful run, freeze what you actually got with `pip freeze > requirements-lock.txt`.
+`torch` is **not** pinned: the CUDA build comes from the Kaggle/Colab image. The versions the committed run actually used are recorded in [`reports/kaggle_t4/env.txt`](reports/kaggle_t4/env.txt): torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.50.2, accelerate 1.15.0, Tesla T4. The full pip list is in `versions.txt`.
 
 ## Results
 
-**Not run yet.** A completed run writes, under `outputs/squad/`:
+Kaggle T4, `configs/squad.yaml`. **Test set:** 1,000 questions from 27 dev articles, 53% unanswerable. **Validation:** 300 questions from 8 other dev articles. **Training sample:** 3,000 questions from SQuAD train. Trained variants report mean ± std over seeds 0, 1 and 2; the rest are single deterministic runs (greedy decoding).
+
+### Generation arms — from [`reports/kaggle_t4/squad/results.md`](reports/kaggle_t4/squad/results.md)
+
+| variant | em | f1 | has_ans_f1 | no_ans_acc | false_abstain | context_recall | faithfulness | cite_rate | cite_supports_answer | cite_gold | ms_per_q | seeds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | 0.001 | 0.031 | 0.064 | 0.002 | 0.002 | — | — | — | — | — | 83.329 | 1 |
+| prompted | 0.275 | 0.302 | 0.155 | 0.432 | 0.334 | — | — | — | — | — | 30.468 | 1 |
+| ft_closed | 0.464 ± 0.011 | 0.475 ± 0.008 | 0.106 ± 0.014 | 0.803 ± 0.026 | 0.682 ± 0.029 | — | — | — | — | — | 30.011 ± 1.349 | 3 |
+| rag | 0.233 | 0.257 | 0.424 | 0.109 | 0.026 | 0.955 | 0.546 | 0.930 | 0.383 | 0.568 | 193.790 | 1 |
+| rag_nf4 | 0.166 | 0.183 | 0.336 | 0.047 | 0.004 | 0.955 | 0.511 | 0.994 | 0.327 | 0.529 | 324.123 | 1 |
+| rag_ft | 0.699 ± 0.008 | 0.719 ± 0.011 | 0.544 ± 0.034 | 0.875 ± 0.013 | 0.388 ± 0.047 | 0.955 ± 0.000 | 0.971 ± 0.002 | 0.996 ± 0.001 | 0.952 ± 0.004 | 0.893 ± 0.005 | 199.988 ± 4.103 | 3 |
+
+### Paired bootstrap vs `rag` — from [`bootstrap.md`](reports/kaggle_t4/squad/bootstrap.md)
+
+| variant | F1 | 95% CI | F1 - rag | 95% CI of diff |
+|---|---|---|---|---|
+| base | 0.0309 | [0.0263, 0.0359] | -0.2262 | [-0.2523, -0.1988] |
+| prompted | 0.3020 | [0.2749, 0.3310] | +0.0448 | [+0.0055, +0.0832] |
+| ft_closed | 0.4753 | [0.4471, 0.5041] | +0.2181 | [+0.1737, +0.2625] |
+| rag | 0.2571 | [0.2298, 0.2829] | — | — |
+| rag_nf4 | 0.1830 | [0.1603, 0.2087] | -0.0742 | [-0.0968, -0.0522] |
+| rag_ft | 0.7194 | [0.6944, 0.7438] | +0.4622 | [+0.4293, +0.4937] |
+
+The bootstrap resamples questions 1,000 times. For the fine-tuned variants, each question's F1 is averaged over the 3 seeds first.
+
+### Retrieval ablation — from [`retrieval.md`](reports/kaggle_t4/squad/retrieval.md) (answerable questions only)
+
+| chunker | method | val recall@5 | val mrr@10 | test recall@1 | test recall@5 | test mrr@10 | ms/query |
+|---|---|---|---|---|---|---|---|
+| paragraph | bm25 | 0.910 | 0.835 | 0.785 | 0.945 | 0.853 | 0.2 |
+| paragraph | dense | 0.880 | 0.755 | 0.670 | 0.906 | 0.775 | 0.3 |
+| paragraph | hybrid | 0.934 | 0.832 | 0.783 | 0.964 | 0.861 | 0.5 |
+| paragraph | hybrid_rerank | 0.922 | 0.837 | 0.862 | 0.970 | 0.912 | 115.3 |
+| window | bm25 | 0.904 | 0.816 | 0.751 | 0.923 | 0.822 | 0.2 |
+| window | dense | 0.862 | 0.681 | 0.602 | 0.855 | 0.710 | 0.3 |
+| **window** | **hybrid** (chosen) | **0.940** | 0.816 | 0.719 | 0.955 | 0.818 | 0.5 |
+| window | hybrid_rerank | 0.826 | 0.613 | 0.509 | 0.840 | 0.648 | 54.0 |
+
+Columns are excerpted from `retrieval.md`; recall@20 and the val ms/query column are in the file. ms/query is the test-set value. The chosen setup is recorded in [`retrieval_choice.json`](reports/kaggle_t4/squad/retrieval_choice.json).
+
+### Outcome buckets — from [`error_analysis.md`](reports/kaggle_t4/squad/error_analysis.md) (share of all test questions, seed 0 for trained variants)
+
+| bucket | base | prompted | ft_closed | rag | rag_nf4 | rag_ft |
+|---|---|---|---|---|---|---|
+| answerable: correct (F1>=0.5) | 0.002 | 0.079 | 0.047 | 0.208 | 0.166 | 0.243 |
+| answerable: false abstain | 0.001 | 0.157 | 0.336 | 0.008 | 0.001 | 0.189 |
+| answerable: retrieval miss | 0.000 | 0.000 | 0.000 | 0.018 | 0.019 | 0.019 |
+| answerable: wrong span | 0.467 | 0.234 | 0.087 | 0.236 | 0.284 | 0.019 |
+| unanswerable: abstained (correct) | 0.001 | 0.229 | 0.441 | 0.058 | 0.025 | 0.470 |
+| unanswerable: answered (hallucination) | 0.529 | 0.301 | 0.089 | 0.472 | 0.505 | 0.060 |
+
+### What the numbers say
+
+1. **Retrieval was not the bottleneck; the reader was.** The chosen retriever puts the gold passage in the top 5 for 95.5% of answerable questions, and only 1.8% of test questions are retrieval misses. Plain RAG still answers 47.2% of the test set confidently when the true answer is "no answer". As a result its full-set F1 (0.257) is **below** closed-book prompting (0.302, paired CI of the difference [+0.006, +0.083]). Retrieval does raise answerable-only F1 (0.155 → 0.424). It also invites the model to extract *something* from the passages.
+2. **The RAG fine-tune fixes abstention and citation together.** `rag_ft` reaches F1 0.719 ± 0.011 with low variance across seeds. Hallucinated answers to unanswerable questions fall from 47.2% to 6.0%. The cited passage contains the answer 95.2% of the time (plain RAG: 38.3%), and token-overlap faithfulness rises from 0.546 to 0.971.
+3. **It is not free.** `rag_ft` wrongly abstains on 38.8% ± 4.7% of answerable questions, against 2.6% for plain RAG. The `p_drop_gold=0.2` training choice moved the model toward caution. Its answerable-only F1 is 0.544, which is good but not as good as the full-set number suggests, because 53% of the test set rewards abstaining.
+4. **`ft_closed` mostly learned to abstain.** Its 0.475 full-set F1 comes from no-answer accuracy 0.803. Its answerable-only F1 is 0.106, below the untuned prompted model's 0.155: it abstains on 68% of answerable questions. Most of its F1 comes from abstaining, not from knowing answers.
+5. **NF4 inference is worse and slower here.** With the same retrieval, a 4-bit reader loses 0.074 F1 (CI [-0.097, -0.052]) and takes 324 vs 194 ms per question on a T4. The dequantisation overhead outweighs the memory savings for a 1.5B model.
+6. **The reranker hurts 100-word windows.** On paragraphs it is the best test setup (recall@1 0.862, MRR 0.912). On windows it drops val recall@1 from 0.719 to 0.467. One untested explanation is that the cross-encoder favours fragments that repeat query words over the window that holds the answer. It also costs 100–200× the latency (54–115 ms vs 0.5 ms per query). Validation chose window + hybrid. Paragraph + rerank would have been slightly better on test (recall@5 0.970 vs 0.955), but switching after looking at test would be test-set selection, so the choice stands.
+
+**Training cost** (from `squad/ft_logs/`): 187 optimizer steps per seed (3,000 examples, effective batch 16, one epoch) on a T4. The closed-book adapter trains in about 8 min at 3.5 GB peak memory. The RAG adapter, with 5 passages per example, takes about 44 min at 11.2–11.8 GB.
+
+Smoke-run outputs (0.5B model, 40 questions; a plumbing check, not a result) are in [`reports/kaggle_t4/smoke/`](reports/kaggle_t4/smoke/).
+
+A run writes these files under `outputs/squad/`, and they are copied to `reports/kaggle_t4/squad/`:
 
 | file | contents |
 |---|---|
@@ -130,7 +199,7 @@ python scripts\run_experiment.py --config configs\test.yaml
 | `error_analysis.md` | outcome buckets (correct / wrong answer / wrongly answered unanswerable / false abstain) and failure examples |
 | `predictions/*.jsonl` | every answer, its cited passage and the retrieved context, per variant and seed |
 
-Those files then go to `reports/<run>/`, and the table below is filled from `results.md` — copied, never retyped.
+The tables above are copied from these files, never retyped. `predictions/` contains SQuAD questions and passages, so it stays under CC BY-SA 4.0 like the dataset.
 
 ## Metrics, defined
 
@@ -146,6 +215,10 @@ Those files then go to `reports/<run>/`, and the table below is filled from `res
 - Faithfulness by token overlap is a proxy; a model that paraphrases correctly can be scored as unfaithful.
 - SQuAD passages are short Wikipedia paragraphs, so "chunking" here is easier than in a real corpus of PDFs.
 - The fine-tune sees 3,000 examples for one epoch — enough to change behaviour, not to claim domain adaptation.
+- The untuned variants (`base`, `prompted`, `rag`, `rag_nf4`) are single greedy runs, so they have no seed spread. Their uncertainty is the bootstrap CI over questions.
+- `base` gets the bare question with no answer-format instruction. Its near-zero F1 mostly measures verbose replies against short SQuAD spans, not missing knowledge.
+- `rag_ft`'s 38.8% false-abstain rate is a real cost that the full-set F1 hides; `p_drop_gold` was not swept.
+- The outcome buckets and failure examples use seed 0 of each trained variant only.
 - Licence: SQuAD is CC BY-SA 4.0 (share-alike) and Qwen2.5 has its own licence; check both before redistributing a fine-tuned adapter.
 
 ## Ethics and responsible use

@@ -1,0 +1,7 @@
+{
+  "chunker": "paragraph",
+  "method": "hybrid_rerank",
+  "k_context": 5,
+  "val_recall": 1.0,
+  "val_mrr@10": 1.0
+}

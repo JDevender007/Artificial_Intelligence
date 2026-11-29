@@ -1,0 +1,7 @@
+{
+  "chunker": "window",
+  "method": "hybrid",
+  "k_context": 5,
+  "val_recall": 0.9401197604790419,
+  "val_mrr@10": 0.816101131071191
+}

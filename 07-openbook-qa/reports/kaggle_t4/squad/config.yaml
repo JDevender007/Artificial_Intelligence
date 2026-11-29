@@ -1,0 +1,76 @@
+name: squad
+output_dir: /kaggle/working/outputs/squad
+seeds:
+- 0
+- 1
+- 2
+device: auto
+n_bootstrap: 1000
+n_examples: 8
+data:
+  raw_dir: /kaggle/working/data
+  train_url: https://rajpurkar.github.io/SQuAD-explorer/dataset/train-v2.0.json
+  dev_url: https://rajpurkar.github.io/SQuAD-explorer/dataset/dev-v2.0.json
+  synthetic: false
+  synthetic_articles: 12
+  n_val_articles: 8
+  n_val_questions: 300
+  n_test_questions: 1000
+  n_train_examples: 3000
+  split_seed: 0
+retrieval:
+  chunkers:
+  - paragraph
+  - window
+  window_words: 100
+  window_overlap: 25
+  methods:
+  - bm25
+  - dense
+  - hybrid
+  - hybrid_rerank
+  ks:
+  - 1
+  - 5
+  - 20
+  k_context: 5
+  n_candidates: 20
+  rrf_k: 60
+  embedder: BAAI/bge-small-en-v1.5
+  query_prefix: 'Represent this sentence for searching relevant passages: '
+  reranker: BAAI/bge-reranker-base
+  batch_size: 64
+  max_len: 512
+gen:
+  model: Qwen/Qwen2.5-1.5B-Instruct
+  variants:
+  - base
+  - prompted
+  - rag
+  - rag_nf4
+  dtype: float16
+  max_new_tokens: 32
+  batch_size: 16
+ft:
+  modes:
+  - closed
+  - rag
+  lora_r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+  lr: 0.0002
+  epochs: 1
+  batch_size: 4
+  grad_accum: 4
+  max_seq_len: 1536
+  warmup_ratio: 0.03
+  p_drop_gold: 0.2
+  max_steps: 0
