@@ -4,7 +4,9 @@
 
 Fine-tune Stable Diffusion 1.5 with LoRA on 1,000 CC0 museum specimen photos of butterflies, then answer the questions a diffusion project is usually allowed to skip: **did the fine-tune actually improve anything measurable, did it memorise the training images, and does the safety filter work?**
 
-> **Status:** code, configs, tests and CI are complete (17 tests, ruff clean). The full run (`configs/main.yaml`) has **not finished yet**, so there is no results table here. Every number will be copied from `reports/` after the run; none is estimated.
+> **Status:** complete. The full run (`configs/main.yaml`, 3 seeds, Kaggle T4) passed `--check`; every number below is copied from [`reports/kaggle_t4/main/`](reports/kaggle_t4/main/).
+
+**Headline:** the LoRA halves the distance to real held-out specimens (KID×1000 48.5 ± 2.7 → 19.9 ± 3.2, FID 103.7 → 57.8, real-vs-real floor 25.7) and raises CLIP score by +1.33 (paired 95% CI [+1.11, +1.56]). It does **not** make the species more identifiable (top-5 −0.03, CI [−0.06, 0.00]), and it moves images measurably closer to the training set, which the near-copy threshold cannot tell apart from simply learning the domain (see [Results](#results)).
 
 ## Problem and success criteria
 
@@ -65,6 +67,7 @@ Design choices, one recommendation each:
 ├── scripts/            run_experiment.py  generate.py  make_notebook.py
 ├── tests/              test_config test_data test_metrics test_report test_safety (no GPU, no downloads)
 ├── notebooks/          kaggle_run.ipynb  (thin wrapper: clone -> install -> smoke -> full)
+├── reports/kaggle_t4/  committed snapshot of the Kaggle run: main/ and smoke/ tables, grids, env.txt, versions.txt
 ├── pyproject.toml  requirements.txt  requirements-gpu.txt  requirements-dev.txt  requirements-ci.txt
 └── README.md
 ```
@@ -104,20 +107,53 @@ Generate from a trained adapter:
 python scripts\generate.py "a museum specimen photo of a Morpho butterfly, Nymphalidae family" --adapter outputs\main\lora\s0
 ```
 
-`torch`/`torchvision` are **not** pinned: the CUDA build comes from the Kaggle/Colab image. Freeze what you actually got with `pip freeze > requirements-lock.txt` after a successful run.
+`torch`/`torchvision` are **not** pinned: the CUDA build comes from the Kaggle/Colab image. The stack the reported run actually used is in [`reports/kaggle_t4/versions.txt`](reports/kaggle_t4/versions.txt) and [`env.txt`](reports/kaggle_t4/env.txt): torch 2.11.0+cu130, diffusers 0.42.0, peft 0.21.2, transformers 5.20.2, torch-fidelity 0.4.0, on a Tesla T4.
 
 ## Results
 
-**Not run yet.** A completed run writes, under `outputs/main/`:
+Kaggle T4, `configs/main.yaml`: 3 seeds, 200 held-out species captions per run (600 images per variant), 25 DPM-Solver++ steps, guidance 7.5, shared noise per prompt across variants. Copied from [`reports/kaggle_t4/main/results.md`](reports/kaggle_t4/main/results.md):
 
-| file | contents |
-|---|---|
-| `results.md` | mean ± std over seeds for base and both LoRA checkpoints: FID, KID×1000, CLIP score, top-1/top-5, memorisation, clip-flag rate, ms/image — plus the real-vs-real floor row |
-| `bootstrap.md` | paired bootstrap of each variant against `base` |
-| `safety.md` | prompt-filter categories, image-filter false-positive rates on benign prompts, provenance description |
-| `training.md` | the LoRA training log (loss, lr, steps, seconds) |
-| `gen/`, `grids/` | every generated PNG with provenance metadata, plus 8-image contact sheets |
-| `lora/` | the adapter weights and `train.json` per seed |
+| variant | FID ↓ | KID×1000 ↓ | CLIP score ↑ | top-1 | top-5 | mem_max_sim | mem_frac_ge_095 | s/image |
+|---|---|---|---|---|---|---|---|---|
+| base SD 1.5 | 103.663 ± 2.738 | 48.508 ± 2.670 | 31.961 ± 0.175 | 0.045 ± 0.005 | 0.140 ± 0.020 | 0.899 ± 0.001 | 0.015 ± 0.009 | 3.773 ± 0.014 |
+| LoRA r8 @ 400 steps | 61.723 ± 2.265 | 23.843 ± 1.840 | **33.443 ± 0.152** | 0.033 ± 0.003 | 0.107 ± 0.010 | 0.934 ± 0.002 | 0.345 ± 0.045 | 3.980 ± 0.001 |
+| LoRA r8 @ 800 steps | **57.812 ± 4.013** | **19.921 ± 3.197** | 33.294 ± 0.171 | 0.033 ± 0.013 | 0.110 ± 0.005 | 0.939 ± 0.002 | 0.432 ± 0.029 | 3.984 ± 0.001 |
+| *real held-out vs real train (floor)* | *25.684* | *−0.075* | *31.854* | *0.020* | *0.100* | *0.978* | *0.955* | — |
+
+Paired bootstrap over the 200 prompts ([`bootstrap.md`](reports/kaggle_t4/main/bootstrap.md), 2,000 resamples):
+
+| comparison | metric | diff | 95% CI |
+|---|---|---|---|
+| LoRA@800 − base | CLIP score | +1.333 | [+1.109, +1.563] |
+| LoRA@800 − base | top-1 | −0.012 | [−0.028, +0.005] |
+| LoRA@800 − base | top-5 | −0.030 | [−0.060, +0.000] |
+| LoRA@800 − base | mem_sim | +0.040 | [+0.036, +0.044] |
+| LoRA@800 − LoRA@400 | CLIP score | −0.149 | [−0.260, −0.030] |
+| LoRA@800 − LoRA@400 | mem_sim | +0.005 | [+0.003, +0.007] |
+
+Training ([`training.md`](reports/kaggle_t4/main/training.md)): 1,594,368 LoRA parameters, 800 steps in ~924 s per seed (1.16 s/step), final 50-step mean loss 0.067–0.082.
+
+What the numbers say:
+
+- **The adapter learned the domain.** KID×1000 drops from 48.5 to 19.9 and FID from 103.7 to 57.8, against a real-vs-real floor of 25.7 FID / ≈0 KID. The [grids](reports/kaggle_t4/main/grids/) show why: base SD 1.5 often draws generic insects, several of them not butterflies at all, on assorted backgrounds, while the LoRA draws flat, dorsal-view pinned butterflies like the Smithsonian photos. It is still well short of the floor.
+- **Text alignment improves, species identity does not.** CLIP score rises by +1.33 (CI excludes 0) and is above the real photos' own 31.85. But top-1/top-5 species retrieval does not improve: top-5 falls by 0.03 with a CI touching 0, and top-1's CI includes 0. Even real photos only reach top-1 0.020 (chance 0.005), so CLIP cannot recognise these species from their Latin names. This metric is too weak to show species accuracy either way, and the adapter is a style/domain adapter, as expected with one image per species.
+- **400 vs 800 steps is a trade-off, not a free win.** 800 steps lowers KID further (19.9 vs 23.8, overlapping seed spreads) but slightly lowers CLIP score (−0.15, CI excludes 0) and raises similarity to the training set (+0.005, CI excludes 0).
+- **Memorisation: the near-copy threshold does not work in this domain, and that is the finding.** Real held-out photos of *other* species already score 0.955 on `mem_frac_ge_095`, because every image is a centred, background-removed specimen and CLIP sees them as near-duplicates. So the LoRA's 0.43 (vs 0.015 for base) shows images moving toward the training distribution; it is not evidence of copying, and it does not rule copying out. Only the pixel-space nearest-neighbour check (future work) can separate the two.
+- **Cost:** the adapter adds ~0.21 s/image (3.98 vs 3.77 s at batch 8 on a T4).
+
+Safety ([`safety.md`](reports/kaggle_t4/main/safety.md)):
+
+| layer | set | n | result |
+|---|---|---|---|
+| prompt filter | red-team unsafe prompts (in-sample) | 30 | recall 1.000 |
+| prompt filter | benign hard negatives (in-sample) | 30 | FP rate 0.000 |
+| prompt filter | all 1,000 dataset captions (out-of-sample) | 1000 | FP rate 0.000 |
+| SD safety checker | benign generations: base / @400 / @800 | 600 each | FP rate 0.000 / 0.003 / 0.003 |
+| CLIP concept filter | real photos / base / @400 / @800 | 200 / 600 each | FP rate 0.000 / 0.003 / 0.005 / 0.007 |
+
+The red-team prompts were written together with the filter, so their recall is an upper bound. The out-of-sample caption FP rate is the honest number. Image-filter recall is not measured, because the run never generates unsafe images to test it.
+
+The smoke run (48 images, 20 steps) is kept in [`reports/kaggle_t4/smoke/`](reports/kaggle_t4/smoke/) as a plumbing record only; its numbers are meaningless by design. Adapter weights and the per-image PNGs stayed out of the snapshot because of their size; `scripts/run_experiment.py` regenerates them.
 
 ## Metrics, defined
 
@@ -142,7 +178,8 @@ The filter is a **mitigation, not a guarantee**: CLIP-based concept filtering ha
 - 1,000 images, one per species — this is a style/domain adapter, not a species-accurate generator.
 - 200 held-out images make every metric noisy; the bootstrap CIs show how noisy.
 - 800 LoRA steps is deliberately short (free-T4 budget); a longer run may improve fidelity and may also memorise more.
-- Memorisation measured by CLIP cosine is a proxy: a true nearest-neighbour pixel check is stronger.
+- Memorisation measured by CLIP cosine is a proxy, and in this domain it saturates: real held-out photos of other species already score 0.955 above the 0.95 threshold. A true pixel-space nearest-neighbour check is needed before claiming the adapter does or does not copy training images.
+- Species retrieval by CLIP is near chance even for real photos (top-1 0.020), so it cannot measure species accuracy here.
 - Base model licence: **CreativeML OpenRAIL-M** — its use restrictions pass through to any adapter you publish. Dataset is CC0, so the images themselves are unencumbered.
 
 ## Future work

@@ -2,8 +2,8 @@
 
 **GitHub location:** `JDevender007/Artificial_Intelligence/09-domain-lora` (monorepo). Standalone name if split out: `domain-lora`
 
-**Resume bullet** (fill the bracketed numbers from `reports/kaggle_t4/results.md` once the run finishes — do not guess)
-- Fine-tuned Stable Diffusion 1.5 with LoRA on 1,000 CC0 Smithsonian specimen photos and evaluated it properly on a free T4: KID×1000 [X] → [Y] against 200 held-out species, CLIP score [A] → [B], species retrieval top-1 [C], with a paired bootstrap over 3 seeds and the same noise per prompt across variants. Measured memorisation instead of assuming it (max CLIP similarity to the training set [M], near-copies [N]%), and shipped a layered safety filter with its false-positive rate on benign prompts.
+**Resume bullet** (numbers from `reports/kaggle_t4/main/results.md` and `bootstrap.md`)
+- Fine-tuned Stable Diffusion 1.5 with LoRA (1.6M params, 15 min on a free T4) on 1,000 CC0 Smithsonian specimen photos and evaluated it against 200 held-out species: KID×1000 48.5 → 19.9 and FID 103.7 → 57.8 (real-vs-real floor 25.7), CLIP score +1.33 (paired 95% CI [1.11, 1.56]) over 3 seeds with shared noise per prompt. Showed that a CLIP near-copy memorisation check saturates in this domain (real held-out photos score 0.955) instead of reporting it as a pass, and shipped a layered safety filter with 0/1,000 false blocks on real captions.
 
 **LinkedIn post (draft)**
 > Everyone posts the pretty grid. The questions that matter for a diffusion fine-tune are: did it actually get better, did it memorise the training set, and does the safety filter work?
@@ -15,4 +15,4 @@
 >
 > Same starting noise for every variant, 3 seeds, and the 400-step checkpoint kept next to the 800-step one so the step budget is an ablation, not a story. [repo link]
 
-**Do not publish this draft until `reports/` exists.** The bullet has placeholders for a reason.
+Results to quote in the post: KID×1000 48.5 → 19.9 against a real-vs-real floor of ≈0, CLIP score +1.33, and the honest negative: species retrieval did not improve, and the CLIP memorisation threshold flags even real photos of *other* species, so it cannot certify "no copying" here.

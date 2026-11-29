@@ -1,0 +1,47 @@
+{
+  "name": "main",
+  "output_dir": "/kaggle/working/outputs/main",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_bootstrap": 2000,
+  "data": {
+    "n_test": 200,
+    "split_seed": 0,
+    "resolution": 512,
+    "limit": 0
+  },
+  "model": {
+    "base": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+    "revision": "",
+    "clip": "openai/clip-vit-base-patch16",
+    "dtype": "float16"
+  },
+  "train": {
+    "rank": 8,
+    "alpha": 8,
+    "lr": 0.0001,
+    "weight_decay": 0.01,
+    "batch_size": 4,
+    "steps": 800,
+    "checkpoints": [
+      400,
+      800
+    ],
+    "warmup": 50,
+    "max_grad_norm": 1.0,
+    "grad_checkpointing": true
+  },
+  "gen": {
+    "steps": 25,
+    "guidance": 7.5,
+    "batch_size": 8,
+    "n_prompts": 0
+  },
+  "safety": {
+    "sd_checker": true,
+    "clip_threshold": 0.5
+  }
+}
