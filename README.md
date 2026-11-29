@@ -21,6 +21,13 @@ Eleven end-to-end projects, from classical ML to MLOps. Every project follows th
 | 10 | [RL inventory control](10-rl-inventory-control/) | DQN from scratch + SB3 DQN/PPO on a custom Gymnasium inventory environment, 5 seeds with confidence bands | PPO 2,326 ± 5 ties the tuned (s,S) heuristic 2,331; from-scratch DQN 2,209 ± 103 | ![p10](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p10-ci.yml/badge.svg) |
 | 11 | [Credit-risk MLOps](11-credit-risk-mlops/) | FastAPI + Docker + MLflow + DVC + GitHub Actions + Locust + Evidently, built on the P01 model | LightGBM PR-AUC 0.555 ± 0.003 vs 0.498 logistic baseline, ECE 0.009; promotion gate passed | ![p11](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p11-ci.yml/badge.svg) |
 
+## Capstone
+
+- [docs/RESUME.md](docs/RESUME.md): a one-page resume section (six recommended bullets plus swaps by role) and links to all eleven bullets.
+- [docs/PITCH.md](docs/PITCH.md): a timed 3-minute walkthrough of the portfolio.
+
+Each project also has its own `docs/` with a resume bullet, a 60-second demo script and interview answers.
+
 ## Repository structure
 
 ```
@@ -28,6 +35,7 @@ Artificial_Intelligence/
 ├── .github/workflows/         one CI workflow per project (p1-ci.yml ... p11-ci.yml)
 ├── LICENSE                    MIT
 ├── README.md                  this file
+├── docs/                      capstone: RESUME.md, PITCH.md
 ├── .gitattributes             LF everywhere, binaries declared
 ├── .gitignore                 one ignore list for the whole monorepo
 ├── 01-credit-risk-scoring/

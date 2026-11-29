@@ -38,7 +38,9 @@ foreach ($prop in $map.PSObject.Properties) {
     if ($prop.Name -notmatch '^\d{2}-') { continue }
     if ($Only -and $prop.Name -ne $Only) { continue }
     $gpu = if ($prop.Value.gpu) { "true" } else { "false" }
-    $selected += [pscustomobject]@{ Project = $prop.Name; Id = $prop.Value.kernel_id; Gpu = $gpu }
+    # A null kernel_id means no kernel exists yet: pushing creates devenderj/<folder>.
+    $id = if ($prop.Value.kernel_id) { $prop.Value.kernel_id } else { "devenderj/$($prop.Name)" }
+    $selected += [pscustomobject]@{ Project = $prop.Name; Id = $id; Gpu = $gpu }
 }
 if ($selected.Count -eq 0) { throw "No project matched '$Only'. Known: $((($map.PSObject.Properties | Where-Object Name -match '^\d{2}-').Name) -join ', ')" }
 

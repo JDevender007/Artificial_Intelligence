@@ -2,7 +2,7 @@
 
 **GitHub location:** `JDevender007/Artificial_Intelligence/01-credit-risk-scoring` (monorepo). Standalone name if split out: `credit-risk-scoring`
 
-## Resume bullet (numbers from `outputs/default/results.md`)
+## Resume bullet (numbers from `reports/results.md`)
 
 - Built a leakage-safe credit-default model on 30K UCI clients (scikit-learn pipelines, Optuna-tuned LightGBM/XGBoost). Reached test PR-AUC **0.557 ± 0.001** vs **0.496 ± 0.000** for a tuned logistic-regression baseline (3 seeds), and cut calibration error (ECE) from **0.200** to **0.015** with isotonic calibration.
 - Added SHAP explanations, a slice-level error analysis and a fairness audit (TPR/FPR gaps by sex and age, with demographic inputs excluded), backed by pytest and GitHub Actions CI. The full experiment reruns from one command.

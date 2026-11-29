@@ -7,8 +7,8 @@
   - a DVC pipeline;
   - MLflow tracking and a registry with a seed-noise and calibration promotion gate (PR-AUC 0.555 vs 0.498 baseline, ECE 0.009);
   - a typed FastAPI service with Prometheus metrics, in Docker;
-  - GitHub Actions that train, build, smoke-test and Locust-load-test the image;
-  - a free Hugging Face deploy.
+  - GitHub Actions that train, build, smoke-test and Locust-load-test the image (p95 740 ms at 20 users, 0/715 failures);
+  - a manual Hugging Face Docker Space deploy workflow.
 - Drift drills showed input-PSI monitoring misses a recession-style concept shift (ECE 0.013 → 0.142 with 0/19 columns drifted). The monitor now reports score PSI, and the write-up specifies the fix: alert on score PSI and run label-delayed calibration checks.
 
 **LinkedIn post (draft)**

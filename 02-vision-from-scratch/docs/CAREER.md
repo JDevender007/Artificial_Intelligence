@@ -2,7 +2,7 @@
 
 **GitHub location:** `JDevender007/Artificial_Intelligence/02-vision-from-scratch` (monorepo). Standalone name if split out: `vision-from-scratch`
 
-## Resume bullet (fill in from `reports/*/results.md` once the runs finish)
+## Resume bullet (numbers from `reports/*/results.md`)
 
 - Implemented an MLP and CNN from scratch in PyTorch (custom linear layer, hand-written training loop with fp16 mixed precision, OneCycle LR, early stopping, resumable checkpoints, TensorBoard). Reached **90.6 ± 0.05%** CIFAR-10 test accuracy with 1.15M parameters, vs 57.5% for an MLP and 95.4% for a fine-tuned ResNet-18 (3 seeds, Kaggle T4).
 - Ran ablations showing augmentation adds **9.0** points, the OneCycle schedule adds **7.3**, and mixed precision gives **2.1×** throughput at equal accuracy. 34 pytest tests run on CPU in GitHub Actions.
