@@ -15,8 +15,25 @@ read from the provider's current page, so no dollar figure is asserted here.
 | failures | 0 / 715 | `run_stats.csv` |
 
 Caveat: Locust ran on the same 12-core laptop as the single-process uvicorn worker, so the
-throughput above is a lower bound. Container CPU and memory were not captured (Docker Desktop was
-stopped); the CI `image` job records `docker stats` in the `p11-ci-reports` artifact.
+throughput above is a lower bound.
+
+## Cross-check: the container's measured CPU
+
+The `credops` image (2 workers) was run under the CI Locust load with `loadtest/docker_stats.sh`.
+Sources: `reports/docker/stats.csv`, `reports/docker/locust_stats.csv`, `reports/docker/summary.txt`.
+
+| quantity | value |
+|---|---|
+| aggregated throughput | 49.04 req/s (1,291 requests, 0 failures, p95 490 ms) |
+| container CPU under load | mean 187.8% of one core (9 samples, 175–224%) |
+| container memory | 288.7 MiB idle, 304.5 MiB peak |
+
+```
+core_hours_per_million = 1_000_000 / 49.04 / 3600 * 1.878 = 10.64
+```
+
+This agrees with the 10.16 core-hours below, which assume one fully busy core, to within 5%. So the
+per-request CPU cost holds when it is measured inside the container rather than assumed.
 
 ## CPU time per 1,000,000 predictions
 

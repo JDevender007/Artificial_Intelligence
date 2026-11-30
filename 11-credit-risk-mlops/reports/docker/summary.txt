@@ -1,0 +1,8 @@
+idle samples=3 cpu_mean=0.95% mem=288.7-288.7 MiB
+under-load samples=9 cpu_mean=187.8% cpu_min=175.4% cpu_max=224.4% mem_peak=304.5 MiB pids_max=177
+/predict: reqs=1158 fails=0 median=320 avg=272 p95=500 max=1158 rps=43.99
+/predict/batch[50]: reqs=122 fails=0 median=200 avg=259 p95=480 max=1033 rps=4.63
+/model-info: reqs=11 fails=0 median=23 avg=64 p95=250 max=249 rps=0.42
+Aggregated: reqs=1291 fails=0 median=320 avg=269 p95=490 max=1158 rps=49.04
+core-hours per 1M (measured mix) = 1e6/49.04/3600*1.878 = 10.64
+image size bytes: 158827570

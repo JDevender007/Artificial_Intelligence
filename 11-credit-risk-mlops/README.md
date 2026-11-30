@@ -103,10 +103,17 @@ Locust 20 users, 5 users/s ramp, 30 s, against `uvicorn credops.api:app` on the 
 - **No errors:** 0 failures in 715 requests — every response was 200, so the p95 above is a latency tail, not a mix of timeouts.
 - **Throughput 27.3 req/s**, of which 24.5 is single-row scoring. The batch endpoint only adds 2.5 req/s because 50 rows cost about the same as 50 single calls; there is no batching win in the pandas path.
 - **This is a CPU ceiling, not a model ceiling.** Per-row feature engineering is 8.6 ms of the 20.4 ms single-row path (`latency_profile.md`), and Locust shared the same 12 cores, so the real single-worker figure is somewhat higher than measured.
-- **Scaling:** one worker sustains ~98k requests/hour, so a million predictions costs ~10.2 core-hours. At the image's `WEB_CONCURRENCY=2` that is ~5.1 wall-clock hours *if* the two workers scale linearly — untested, and unlikely to be exactly true, since the pandas transformer is memory-bound per process. Cost per million = 10.2 × (price per core-hour). No cloud price is asserted here — read it from the provider's current page.
+- **Scaling:** one worker sustains ~98k requests/hour, so a million predictions costs ~10.2 core-hours. Linear scaling to the image's `WEB_CONCURRENCY=2` would give 54.7 req/s. The container below measured 49.0 req/s, about 90% of that, so a million predictions takes ~5.7 wall-clock hours rather than 5.1. Cost per million = 10.2 × (price per core-hour). No cloud price is asserted here — read it from the provider's current page.
 - **Measured SLO:** p95 740 ms at 20 concurrent users, which meets a 1 s p95 target on one process. That is the number CI checks against.
 - **Cost:** the derivation from these numbers is in [`reports/cost.md`](reports/cost.md) — 10.2 core-hours per million single-row predictions, with the price per core-hour left to the provider's price list.
-- **Not measured locally:** the container's own CPU and memory. Docker Desktop was stopped during this run, so `docker stats` was skipped rather than faked. The CI `image` job does run it (`docker stats --no-stream api`) and uploads the output in the `p11-ci-reports` artifact, which needs an authenticated download. To reproduce locally: `docker build -t credops . && docker run -d --name api -p 8000:8000 credops && docker stats --no-stream api`.
+- **The container under the CI load** (`bash loadtest/docker_stats.sh`): the `credops` image (159 MB compressed, 2 uvicorn workers), run in Docker Desktop with the VM capped at 3 GB, with the same Locust command as CI (20 users, 10/s ramp, 30 s). It served **1,291 requests with 0 failures at 49.0 req/s, p95 490 ms**. `docker stats` sampled every ~2 s gave:
+
+  | | CPU | memory |
+  |---|---|---|
+  | idle (3 samples) | 0.95% | 288.7 MiB |
+  | under load (9 samples) | mean 187.8% (175–224%) | peak 304.5 MiB |
+
+  The two workers use about 1.9 cores under load. Memory rises only ~16 MiB above idle, so a 512 MiB container limit would leave ~200 MiB of headroom at this load (not tested with a limit set). Raw samples are in `reports/docker/stats.csv`, Locust's output in `reports/docker/locust_stats.csv`, and the derived figures in `reports/docker/summary.txt`. Locust ran on the same laptop, so these numbers are a lower bound, not a server benchmark.
 
 ## G. Error analysis: drift drills
 `dvc repro` runs three synthetic "production" scenarios on the held-out set. They are illustrative stress tests, not forecasts.
