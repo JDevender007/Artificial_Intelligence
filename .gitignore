@@ -21,3 +21,6 @@ mlruns/
 Thumbs.db
 .DS_Store
 .claude/
+# Kaggle sweep tooling (state is committed, the run log is not)
+tools/kaggle/_stage/
+tools/kaggle/_gpu_queue.log
