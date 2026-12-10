@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from credops.drift import drift_table, drift_verdict, psi
 from credops.features import engineer, safe_ratio
@@ -47,3 +50,20 @@ def test_scenarios():
     assert rec["default"].mean() > df["default"].mean() + 0.1 and rec["PAY_1"].max() <= 9
     with pytest.raises(ValueError):
         scenario(df, "nope")
+
+
+def test_smoke_config_relaxes_exactly_three_keys():
+    """configs/smoke.yaml is what CI runs; it must differ from params.yaml in three keys and nothing else."""
+    root = Path(__file__).resolve().parents[1]
+    full = yaml.safe_load((root / "params.yaml").read_text(encoding="utf-8"))
+    smoke = yaml.safe_load((root / "configs" / "smoke.yaml").read_text(encoding="utf-8"))
+    assert smoke["train"]["seeds"] == [0]
+    assert smoke["mlflow"]["enabled"] is False and smoke["drift"]["evidently"] is False
+    for key in ("data", "gate", "paths"):
+        assert smoke[key] == full[key], key
+    assert smoke["train"]["params"] == full["train"]["params"]
+    assert smoke["train"]["seeds"] != full["train"]["seeds"]
+    for section, changed in (("drift", "evidently"), ("mlflow", "enabled")):
+        assert {k: v for k, v in smoke[section].items() if k != changed} == {
+            k: v for k, v in full[section].items() if k != changed
+        }, section

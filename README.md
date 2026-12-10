@@ -75,6 +75,7 @@ Conventions:
 
 - **The folder is the project name.** `NN-<capability>-<domain>` in portfolio order; the zero-padded number keeps the reading order stable (`10-` never sorts before `02-`). The standalone repo name drops the number and is recorded in each `docs/CAREER.md`.
 - **`reports/` holds what was measured, never what was hoped.** Projects with a single committed snapshot keep the files at `reports/` root (P01, P11); projects with several runs use `reports/<run>/`.
+- **`configs/` holds experiment overrides; the pipeline default stays where its tool expects it.** DVC reads stage parameters from `params.yaml`, so P11 keeps the full config there and puts the CI/smoke override in `configs/smoke.yaml`; a test asserts the two differ in exactly the intended keys.
 - **`requirements-ci.txt` is the CI contract.** The lint+test job installs that file and nothing else, so a green badge means those pins work. Where CI is a strict subset of the runtime (no torch), the subset is written out explicitly instead of pulled in with `-r`.
 - **`notebooks/` is a wrapper.** It clones the repo, installs `requirements-gpu.txt` and calls `scripts/run_experiment.py`; no logic lives in the notebook.
 - **Data and run outputs are gitignored.** Each README gives the command that regenerates them.

@@ -40,7 +40,7 @@ flowchart LR
 ## D. Repo structure
 ```
 11-credit-risk-mlops/
-  params.yaml  dvc.yaml  Dockerfile  docker-compose.yml  pyproject.toml
+  params.yaml  configs/smoke.yaml  dvc.yaml  Dockerfile  docker-compose.yml  pyproject.toml
   requirements.txt (train)  requirements-serve.txt (image)  requirements-ci.txt  requirements-dev.txt
   src/credops/  data.py features.py model.py pipeline.py schema.py api.py drift.py simulate.py monitor.py synthetic.py
   loadtest/locustfile.py
@@ -54,6 +54,7 @@ flowchart LR
 ```bash
 python -m venv .venv && .venv/Scripts/pip install -r requirements.txt -r requirements-dev.txt && .venv/Scripts/pip install --no-deps -e .
 dvc repro                                    # prepare -> train -> drift (or: python -m credops.pipeline prepare|train|drift)
+python -m credops.pipeline train --params configs/smoke.yaml   # one seed, no MLflow, no Evidently (what CI runs)
 mlflow ui --backend-store-uri sqlite:///mlflow.db
 uvicorn credops.api:app --port 8000          # MODEL_DIR=models, PREDICTION_LOG=logs/predictions.jsonl
 docker build -t credops . && docker run -p 8000:8000 credops
