@@ -9,7 +9,7 @@ data:
   val_size: 5000
   augment: true
   num_workers: 4
-  resnet_img_size: 128
+  resnet_img_size: 224   # 224 is what the ImageNet weights were trained on; 128 was leaving accuracy on the table
 train:
   epochs: 30
   batch_size: 128
@@ -21,4 +21,6 @@ train:
   early_stop_patience: 5
 model_overrides:
   linear: {epochs: 15, lr: 0.01}
-  resnet18: {epochs: 8, lr: 0.01}  # fine-tune all layers; lower LR protects pretrained features
+  cnn: {label_smoothing: 0.1}
+  # 224 px needs the smaller batch to fit a 16 GB T4; same epoch count so the comparison stays like-for-like
+  resnet18: {epochs: 8, lr: 0.01, batch_size: 64}
