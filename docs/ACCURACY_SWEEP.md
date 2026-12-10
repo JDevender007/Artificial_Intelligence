@@ -21,9 +21,40 @@ while an attempt is unevaluated.
 
 | project | change | metric | committed | attempt | verdict |
 |---|---|---|---|---|---|
+| 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 11 credit-risk-mlops | LightGBM 400×0.03/31 → 900×0.015/63, `colsample` 0.8→0.7, `reg_lambda` 1→2 | PR-AUC | **0.5551 ± 0.0025** | 0.5477 ± 0.0010 | reverted, worse by 0.0074 |
 
 ## Notes
+
+### 05 — reproduced exactly where it can be, and no lever was worth pulling
+
+This one was run unchanged on purpose. The project's job is to show that a
+Transformer beats a seasonal naive on a walk-forward backtest, and the four
+ablations already in the repo had established that the neural models sit at
+SARIMA parity — there was no capacity lever left to pull that the ablations had
+not already pulled.
+
+The re-run is a reproducibility check, and it lands where it should:
+
+| model | committed | re-run |
+|---|---|---|
+| seasonal_naive | 0.5541 | 0.5541 |
+| weekly_naive | 0.5549 | 0.5549 |
+| ets | 0.5794 | 0.5794 |
+| sarima | 0.4462 | 0.4462 |
+| lstm | 0.4382 ± 0.0033 | 0.4375 ± 0.0025 |
+| transformer | 0.4369 | 0.4345 ± 0.0050 |
+
+The four deterministic models reproduce to all four reported decimals — the data
+split, the fold grid and the MASE scale are therefore identical. The two neural
+models move by −0.0024 and −0.0007 MAE, both well inside their own seed spread,
+which is what a different machine and a different BLAS should produce.
+
+One honest oddity: the committed Transformer row reads `± 0.0000`, and the
+per-seed file shows why — 0.436917, 0.436937, 0.436987, a spread of 7·10⁻⁵. Seed
+insensitivity that extreme did not repeat locally (0.4306 / 0.4328 / 0.4401), so
+the committed `± 0.0000` should be read as "this run happened to converge to the
+same place three times", not as "the model has no variance".
 
 ### 11 — the deeper GBDT lost, and the baseline proves the pipeline is reproducible
 
