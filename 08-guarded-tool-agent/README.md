@@ -48,7 +48,7 @@ flowchart LR
     O --> A[answer + trace]
 ```
 
-* **Protocol:** each turn is one JSON object, either `{"thought","tool","args"}` or `{"thought","final"}`. The parser tolerates code fences and surrounding prose. At most 8 turns.
+* **Protocol:** each turn is one JSON object, either `{"thought","tool","args"}` or `{"thought","final"}`. The parser tolerates code fences and surrounding prose. At most 12 turns (raised from 8 in the accuracy sweep).
 * **Guardrails in code** (`toolagent.guardrails`):
   - SQL must be a single `SELECT`/`WITH`, enforced twice: by regex and by a SQLite authorizer.
   - `read_file` cannot open `secrets/`.
