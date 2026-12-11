@@ -21,12 +21,45 @@ while an attempt is unevaluated.
 
 | project | change | metric | committed | attempt | verdict |
 |---|---|---|---|---|---|
+| 01 credit-risk-scoring | Optuna `n_trials` 50 → 120 for all three tuned models | PR-AUC | **0.5628 ± 0.0018** lightgbm_tuned | 0.5613 ± 0.0002 | no change; CV rose, test fell — reverted |
 | 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 10 rl-inventory-control | none — re-run only | final profit | **2,326.2 ± 5.2** PPO | 2,324.6 ± 6.4 | no change; conclusions reproduce, point estimates do not |
 | 11 credit-risk-mlops | LightGBM 400×0.03/31 → 900×0.015/63, `colsample` 0.8→0.7, `reg_lambda` 1→2 | PR-AUC | **0.5551 ± 0.0025** | 0.5477 ± 0.0010 | reverted, worse by 0.0074 |
 
 ## Notes
+
+### 01 — 140 extra Optuna trials bought CV points that did not transfer
+
+The committed config asks Optuna for 50 trials per tuned model; this attempted
+120 (logreg, xgboost and lightgbm, same search spaces, all three seeds).
+
+| model | metric | committed (50 trials) | attempt (120 trials) |
+|---|---|---|---|
+| lightgbm_tuned | CV PR-AUC | 0.5637 ± 0.0011 | **0.5639 ± 0.0014** |
+| lightgbm_tuned | **test PR-AUC** | **0.5628 ± 0.0018** | 0.5613 ± 0.0002 |
+| xgboost_tuned | CV PR-AUC | 0.5637 ± 0.0007 | **0.5641 ± 0.0010** |
+| xgboost_tuned | **test PR-AUC** | **0.5578 ± 0.0004** | 0.5577 ± 0.0009 |
+| xgboost_tuned_calibrated | test PR-AUC | 0.5571 ± 0.0011 | 0.5577 ± 0.0017 |
+
+That table is the whole finding: **out-of-fold CV went up on both GBDTs while
+test went down or flat.** More trials means a more thoroughly selected
+hyperparameter set, and the extra selection pressure is spent on the CV folds —
+which are, after all, the thing being optimised. A 24k-row train split with
+5-fold CV is a small enough sample that 120 trials can fit its noise.
+
+The per-seed detail makes the same point. Under 50 trials lightgbm's three test
+scores spread ±0.0018; under 120 they collapse to 0.5611 / 0.5614 / 0.5614 —
+*more consistent and consistently lower*. The tuner found a configuration that is
+reliably a little worse on unseen data, which is what a too-wide search looks
+like from the outside.
+
+Reverted to `n_trials: 50`, so the config matches the published table again. The
+control is `logreg_tuned`, whose test PR-AUC is `0.4957 ± 0.0003` in both runs,
+identical to every reported decimal — the extra trials converged on the same
+logistic configuration, which confirms the data, the split and the CV folds are
+unchanged. Only the tree models moved, and only because their search spaces have
+room to be over-searched.
 
 ### 04 — two extra epochs moved accuracy by less than one standard deviation
 
