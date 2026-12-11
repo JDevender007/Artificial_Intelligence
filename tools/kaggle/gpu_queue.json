@@ -17,6 +17,31 @@
       "project": "04-intent-routing",
       "ref": "devenderj/04-intent-routing",
       "at": "2026-12-10T17:45:00"
+    },
+    {
+      "project": "02-vision-from-scratch",
+      "ref": "devenderj/02-vision-from-scratch",
+      "at": "2026-12-11T09:51:09"
+    },
+    {
+      "project": "06-two-tower-recsys",
+      "ref": "devenderj/06-two-tower-recsys",
+      "at": "2026-12-11T12:15:28"
+    },
+    {
+      "project": "07-openbook-qa",
+      "ref": "devenderj/07-openbook-qa",
+      "at": "2026-12-11T12:31:22"
+    },
+    {
+      "project": "09-domain-lora",
+      "ref": "devenderj/09-domain-lora",
+      "at": "2026-12-11T12:39:24"
+    },
+    {
+      "project": "08-guarded-tool-agent",
+      "ref": "devenderj/08-guarded-tool-agent",
+      "at": "2026-12-11T16:00:18"
     }
   ]
 }
