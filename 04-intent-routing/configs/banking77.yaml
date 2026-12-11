@@ -16,7 +16,7 @@ tfidf:
 bert:
   model_name: distilbert-base-uncased
   max_length: 64
-  epochs: 8            # was 5; patience 2 stops early if val loss stalls, so this costs little
+  epochs: 5
   batch_size: 32
   lr: 5.0e-5
   warmup_ratio: 0.1

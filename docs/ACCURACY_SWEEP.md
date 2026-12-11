@@ -21,10 +21,43 @@ while an attempt is unevaluated.
 
 | project | change | metric | committed | attempt | verdict |
 |---|---|---|---|---|---|
+| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 11 credit-risk-mlops | LightGBM 400×0.03/31 → 900×0.015/63, `colsample` 0.8→0.7, `reg_lambda` 1→2 | PR-AUC | **0.5551 ± 0.0025** | 0.5477 ± 0.0010 | reverted, worse by 0.0074 |
 
 ## Notes
+
+### 04 — two extra epochs moved accuracy by less than one standard deviation
+
+| | accuracy | macro-F1 | ECE |
+|---|---|---|---|
+| 5 epochs (committed) | 0.9214 ± 0.0063 | 0.9213 ± 0.0063 | **0.0234 ± 0.0052** |
+| 8 epochs (attempt) | 0.9242 ± 0.0067 | 0.9242 ± 0.0066 | 0.0287 ± 0.0085 |
+
++0.0028 accuracy against a seed spread of ±0.0067 — a third of a standard
+deviation, so there is no evidence behind it. The interesting part is the
+direction of the other column: the longer schedule made the model **less
+calibrated** (ECE 0.0234 → 0.0287), which is the usual signature of a head that
+has been pushed further past the point where its confidence was honest.
+
+Reverted to 5 epochs, so the config matches the published table again. The
+`tfidf_lr` baseline reproduced exactly (`0.9123376623376623` in both runs), which
+is the control proving the split and the tokeniser are unchanged.
+
+### 02 — the first attempt did produce results; the download was truncated
+
+Worth recording because the diagnosis was wrong at first. The run came back
+`KernelWorkerStatus.COMPLETE` and the first `kaggle kernels output` returned
+6 MB containing only the `git clone`, which looked like a silent notebook
+failure. A second, complete download was 462 MB and contained a real
+`outputs/abl_no_aug/results.md` with three seeds of CNN accuracy — so the run
+had worked.
+
+What actually happened is that the notebook left `/kaggle/working/data`
+(the CIFAR-10 and MNIST archives, ~340 MB) and every `.pt` checkpoint in place,
+and only the last-written result folders came back. Fixes, both in the notebook:
+every command now tees to `/kaggle/working/logs/`, and the final cell deletes
+`data/` and `checkpoints/` before zipping so the captured output is results only.
 
 ### 05 — reproduced exactly where it can be, and no lever was worth pulling
 
