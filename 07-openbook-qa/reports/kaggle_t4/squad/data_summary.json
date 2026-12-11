@@ -37,8 +37,8 @@
     "answer_words_mean": 3.678723404255319
   },
   "train_sample": {
-    "questions": 3000,
-    "unanswerable_frac": 0.32366666666666666,
-    "answer_words_mean": 3.0965993100049287
+    "questions": 6000,
+    "unanswerable_frac": 0.3235,
+    "answer_words_mean": 3.0987928061098793
   }
 }

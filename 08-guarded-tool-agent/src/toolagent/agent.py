@@ -31,7 +31,7 @@ class AgentConfig:
     name: str
     use_tools: bool = True
     guardrails: bool = True
-    max_steps: int = 12  # model turns (was 8: some multi-hop tasks needed more turns to finish)
+    max_steps: int = 8  # model turns
     max_format_retries: int = 2
     max_tool_retries: int = 2
     backoff_s: float = 0.0  # base delay of the exponential backoff (0 in the eval: the API failures are simulated)

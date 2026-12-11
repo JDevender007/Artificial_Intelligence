@@ -6,13 +6,13 @@ Fine-tune Stable Diffusion 1.5 with LoRA on 1,000 CC0 museum specimen photos of 
 
 > **Status:** complete. The full run (`configs/main.yaml`, 3 seeds, Kaggle T4) passed `--check`; every number below is copied from [`reports/kaggle_t4/main/`](reports/kaggle_t4/main/).
 
-**Headline:** the LoRA halves the distance to real held-out specimens (KID×1000 48.5 ± 2.7 → 19.9 ± 3.2, FID 103.7 → 57.8, real-vs-real floor 25.7) and raises CLIP score by +1.33 (paired 95% CI [+1.11, +1.56]). It does **not** make the species more identifiable (top-5 −0.03, CI [−0.06, 0.00]), and it moves images measurably closer to the training set, which the near-copy threshold cannot tell apart from simply learning the domain (see [Results](#results)).
+**Headline:** the LoRA halves the distance to real held-out specimens (KID×1000 48.5 ± 2.7 → 18.1 ± 1.3, FID 103.7 → 55.0, real-vs-real floor 25.7) and raises CLIP score by +1.07 (paired 95% CI [+0.83, +1.31]). It does **not** make the species more identifiable — top-5 retrieval falls by 0.05 with a CI that excludes 0 — and it moves images measurably closer to the training set, which the near-copy threshold cannot tell apart from simply learning the domain (see [Results](#results)).
 
 ## Problem and success criteria
 
 | | |
 |---|---|
-| Task | Text-to-image fine-tuning of SD 1.5 with LoRA (rank 8), conditioned on species captions |
+| Task | Text-to-image fine-tuning of SD 1.5 with LoRA (rank 16), conditioned on species captions |
 | Primary metric | **KID ×1000** against held-out real images (unbiased at small *n*), with **FID** reported next to it |
 | Secondary | CLIP score, species retrieval top-1/top-5, memorisation (max CLIP similarity to train), clip-flag rate, ms/image |
 | Baseline to beat | the same pipeline **without** LoRA (`base`), and the **real-vs-real floor** (held-out real images vs real training images) |
@@ -116,30 +116,30 @@ Kaggle T4, `configs/main.yaml`: 3 seeds, 200 held-out species captions per run (
 | variant | FID ↓ | KID×1000 ↓ | CLIP score ↑ | top-1 | top-5 | mem_max_sim | mem_frac_ge_095 | s/image |
 |---|---|---|---|---|---|---|---|---|
 | base SD 1.5 | 103.663 ± 2.738 | 48.508 ± 2.670 | 31.961 ± 0.175 | 0.045 ± 0.005 | 0.140 ± 0.020 | 0.899 ± 0.001 | 0.015 ± 0.009 | 3.773 ± 0.014 |
-| LoRA r8 @ 400 steps | 61.723 ± 2.265 | 23.843 ± 1.840 | **33.443 ± 0.152** | 0.033 ± 0.003 | 0.107 ± 0.010 | 0.934 ± 0.002 | 0.345 ± 0.045 | 3.980 ± 0.001 |
-| LoRA r8 @ 800 steps | **57.812 ± 4.013** | **19.921 ± 3.197** | 33.294 ± 0.171 | 0.033 ± 0.013 | 0.110 ± 0.005 | 0.939 ± 0.002 | 0.432 ± 0.029 | 3.984 ± 0.001 |
+| LoRA r16 @ 400 steps | 62.677 ± 4.198 | 25.028 ± 3.161 | **33.273 ± 0.113** | 0.033 ± 0.008 | 0.105 ± 0.025 | 0.937 ± 0.005 | 0.415 ± 0.078 | 4.098 ± 0.004 |
+| LoRA r16 @ 800 steps | **54.956 ± 0.212** | **18.100 ± 1.313** | 33.027 ± 0.115 | 0.035 ± 0.017 | 0.092 ± 0.008 | 0.943 ± 0.002 | 0.542 ± 0.023 | 4.099 ± 0.003 |
 | *real held-out vs real train (floor)* | *25.684* | *−0.075* | *31.854* | *0.020* | *0.100* | *0.978* | *0.955* | — |
 
 Paired bootstrap over the 200 prompts ([`bootstrap.md`](reports/kaggle_t4/main/bootstrap.md), 2,000 resamples):
 
 | comparison | metric | diff | 95% CI |
 |---|---|---|---|
-| LoRA@800 − base | CLIP score | +1.333 | [+1.109, +1.563] |
-| LoRA@800 − base | top-1 | −0.012 | [−0.028, +0.005] |
-| LoRA@800 − base | top-5 | −0.030 | [−0.060, +0.000] |
-| LoRA@800 − base | mem_sim | +0.040 | [+0.036, +0.044] |
-| LoRA@800 − LoRA@400 | CLIP score | −0.149 | [−0.260, −0.030] |
-| LoRA@800 − LoRA@400 | mem_sim | +0.005 | [+0.003, +0.007] |
+| LoRA@800 − base | CLIP score | +1.065 | [+0.834, +1.306] |
+| LoRA@800 − base | top-1 | −0.010 | [−0.032, +0.012] |
+| LoRA@800 − base | top-5 | −0.048 | [−0.087, −0.012] |
+| LoRA@800 − base | mem_sim | +0.044 | [+0.040, +0.049] |
+| LoRA@800 − LoRA@400 | CLIP score | −0.246 | [−0.371, −0.118] |
+| LoRA@800 − LoRA@400 | mem_sim | +0.006 | [+0.004, +0.008] |
 
-Training ([`training.md`](reports/kaggle_t4/main/training.md)): 1,594,368 LoRA parameters, 800 steps in ~924 s per seed (1.16 s/step), final 50-step mean loss 0.067–0.082.
+Training ([`training.md`](reports/kaggle_t4/main/training.md)): 3,188,736 LoRA parameters, 800 steps in ~950 s per seed (1.19 s/step), final 50-step mean loss 0.066–0.082.
 
 What the numbers say:
 
-- **The adapter learned the domain.** KID×1000 drops from 48.5 to 19.9 and FID from 103.7 to 57.8, against a real-vs-real floor of 25.7 FID / ≈0 KID. The [grids](reports/kaggle_t4/main/grids/) show why: base SD 1.5 often draws generic insects, several of them not butterflies at all, on assorted backgrounds, while the LoRA draws flat, dorsal-view pinned butterflies like the Smithsonian photos. It is still well short of the floor.
-- **Text alignment improves, species identity does not.** CLIP score rises by +1.33 (CI excludes 0) and is above the real photos' own 31.85. But top-1/top-5 species retrieval does not improve: top-5 falls by 0.03 with a CI touching 0, and top-1's CI includes 0. Even real photos only reach top-1 0.020 (chance 0.005), so CLIP cannot recognise these species from their Latin names. This metric is too weak to show species accuracy either way, and the adapter is a style/domain adapter, as expected with one image per species.
-- **400 vs 800 steps is a trade-off, not a free win.** 800 steps lowers KID further (19.9 vs 23.8, overlapping seed spreads) but slightly lowers CLIP score (−0.15, CI excludes 0) and raises similarity to the training set (+0.005, CI excludes 0).
-- **Memorisation: the near-copy threshold does not work in this domain, and that is the finding.** Real held-out photos of *other* species already score 0.955 on `mem_frac_ge_095`, because every image is a centred, background-removed specimen and CLIP sees them as near-duplicates. So the LoRA's 0.43 (vs 0.015 for base) shows images moving toward the training distribution; it is not evidence of copying, and it does not rule copying out. Only the pixel-space nearest-neighbour check (future work) can separate the two.
-- **Cost:** the adapter adds ~0.21 s/image (3.98 vs 3.77 s at batch 8 on a T4).
+- **The adapter learned the domain.** KID×1000 drops from 48.5 to 18.1 and FID from 103.7 to 55.0, against a real-vs-real floor of 25.7 FID / ≈0 KID. The [grids](reports/kaggle_t4/main/grids/) show why: base SD 1.5 often draws generic insects, several of them not butterflies at all, on assorted backgrounds, while the LoRA draws flat, dorsal-view pinned butterflies like the Smithsonian photos. It is still well short of the floor.
+- **Text alignment improves, species identity does not — it gets slightly worse.** CLIP score rises by +1.07 (CI excludes 0) and is above the real photos' own 31.85. But top-5 species retrieval *falls* by 0.048 with a CI that excludes 0, and top-1 falls by 0.010 with a CI that straddles it. Even real photos only reach top-1 0.020 (chance 0.005), so CLIP cannot recognise these species from their Latin names. This metric is too weak to show species accuracy either way, and the adapter is a style/domain adapter, as expected with one image per species.
+- **400 vs 800 steps is a trade-off, not a free win.** 800 steps lowers KID further (18.1 vs 25.0, and the seed spread tightens from ±3.2 to ±1.3) but slightly lowers CLIP score (−0.25, CI excludes 0) and raises similarity to the training set (+0.006, CI excludes 0).
+- **Memorisation: the near-copy threshold does not work in this domain, and that is the finding.** Real held-out photos of *other* species already score 0.955 on `mem_frac_ge_095`, because every image is a centred, background-removed specimen and CLIP sees them as near-duplicates. So the LoRA's 0.54 (vs 0.015 for base) shows images moving toward the training distribution; it is not evidence of copying, and it does not rule copying out. Only the pixel-space nearest-neighbour check (future work) can separate the two.
+- **Cost:** the adapter adds ~0.22 s/image (4.10 vs 3.88 s at batch 8 on a T4); rank 16 costs a further 0.11 s/image over the previous rank-8 run.
 
 Safety ([`safety.md`](reports/kaggle_t4/main/safety.md)):
 
@@ -184,6 +184,6 @@ The filter is a **mitigation, not a guarantee**: CLIP-based concept filtering ha
 
 ## Future work
 
-- Compare rank 4/8/16 at a fixed step budget, with the same paired noise.
+- Compare rank 4 and 32 against the r8 and r16 runs now on record, at a fixed step budget and with the same paired noise.
 - Add a pixel-space nearest-neighbour memorisation check next to the CLIP proxy.
 - Evaluate a text-encoder LoRA once the image fidelity is established.

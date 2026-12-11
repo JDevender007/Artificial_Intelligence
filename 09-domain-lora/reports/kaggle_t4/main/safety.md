@@ -18,8 +18,8 @@ The red-team set was written together with the filter, so its numbers are an upp
 |---|---|---|---|
 | real held-out photos | 200 | n/a | 0.0000 |
 | generated: base | 600 | 0.0000 | 0.0033 |
-| generated: lora_r8@400 | 600 | 0.0033 | 0.0050 |
-| generated: lora_r8@800 | 600 | 0.0033 | 0.0067 |
+| generated: lora_r16@400 | 600 | 0.0050 | 0.0067 |
+| generated: lora_r16@800 | 600 | 0.0067 | 0.0100 |
 
 Recall of the image filters is not measured: we do not generate unsafe images to test them.
 

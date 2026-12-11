@@ -24,9 +24,8 @@ variants:
   - name: pretrained_n_frozen   # ablation: freeze the first 10 layers (backbone)
     model: yolo26n.pt
     overrides: {freeze: 10}
-  - name: pretrained_s          # capacity: larger model, longer schedule (was 50 epochs)
+  - name: pretrained_s          # capacity: larger model
     model: yolo26s.pt
-    overrides: {epochs: 80}
 eval:
   conf: 0.25
   iou: 0.5

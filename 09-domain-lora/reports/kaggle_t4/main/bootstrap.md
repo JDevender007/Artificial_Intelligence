@@ -2,13 +2,13 @@
 
 | comparison | metric | diff | 95% CI | P(diff <= 0) | prompts |
 |---|---|---|---|---|---|
-| lora_r8@800 - base | clip_score | +1.3330 | [+1.1088, +1.5627] | 0.000 | 200 |
-| lora_r8@800 - base | top1 | -0.0117 | [-0.0284, +0.0050] | 0.900 | 200 |
-| lora_r8@800 - base | top5 | -0.0300 | [-0.0600, +0.0000] | 0.974 | 200 |
-| lora_r8@800 - base | mem_sim | +0.0401 | [+0.0361, +0.0444] | 0.000 | 200 |
-| lora_r8@800 - lora_r8@400 | clip_score | -0.1487 | [-0.2597, -0.0298] | 0.995 | 200 |
-| lora_r8@800 - lora_r8@400 | top1 | +0.0000 | [-0.0133, +0.0133] | 0.488 | 200 |
-| lora_r8@800 - lora_r8@400 | top5 | +0.0033 | [-0.0150, +0.0217] | 0.388 | 200 |
-| lora_r8@800 - lora_r8@400 | mem_sim | +0.0047 | [+0.0029, +0.0066] | 0.000 | 200 |
+| lora_r16@800 - base | clip_score | +1.0652 | [+0.8340, +1.3056] | 0.000 | 200 |
+| lora_r16@800 - base | top1 | -0.0100 | [-0.0317, +0.0117] | 0.815 | 200 |
+| lora_r16@800 - base | top5 | -0.0483 | [-0.0867, -0.0117] | 0.995 | 200 |
+| lora_r16@800 - base | mem_sim | +0.0443 | [+0.0401, +0.0489] | 0.000 | 200 |
+| lora_r16@800 - lora_r16@400 | clip_score | -0.2460 | [-0.3706, -0.1177] | 1.000 | 200 |
+| lora_r16@800 - lora_r16@400 | top1 | +0.0017 | [-0.0117, +0.0167] | 0.432 | 200 |
+| lora_r16@800 - lora_r16@400 | top5 | -0.0133 | [-0.0317, +0.0050] | 0.910 | 200 |
+| lora_r16@800 - lora_r16@400 | mem_sim | +0.0062 | [+0.0040, +0.0084] | 0.000 | 200 |
 
 Prompts are resampled with replacement (2.5/97.5 percentiles). Base and LoRA images for the same prompt and seed share their initial noise, so the comparison is paired.

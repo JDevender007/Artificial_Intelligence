@@ -63,7 +63,7 @@ class HFChatLLM:
     """Batched chat generation. ``temperature=0`` means greedy decoding."""
 
     def __init__(self, model: str, device: str = "cuda", dtype: str = "float16", nf4: bool = False,
-                 max_new_tokens: int = 256, temperature: float = 0.7, top_p: float = 0.9, batch_size: int = 16):
+                 max_new_tokens: int = 192, temperature: float = 0.7, top_p: float = 0.9, batch_size: int = 16):
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 

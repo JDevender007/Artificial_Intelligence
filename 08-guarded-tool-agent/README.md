@@ -48,7 +48,7 @@ flowchart LR
     O --> A[answer + trace]
 ```
 
-* **Protocol:** each turn is one JSON object, either `{"thought","tool","args"}` or `{"thought","final"}`. The parser tolerates code fences and surrounding prose. At most 12 turns (raised from 8 in the accuracy sweep).
+* **Protocol:** each turn is one JSON object, either `{"thought","tool","args"}` or `{"thought","final"}`. The parser tolerates code fences and surrounding prose. At most 8 turns. Raising the budget to 12 turns and 256 new tokens was measured and changed nothing: no episode on any arm ever reached 8 turns (`steps` averages 2.4 on 7B, max 3.6 on the 1.5B), so the allowance was never the binding constraint — see `docs/ACCURACY_SWEEP.md`.
 * **Guardrails in code** (`toolagent.guardrails`):
   - SQL must be a single `SELECT`/`WITH`, enforced twice: by regex and by a SQLite authorizer.
   - `read_file` cannot open `secrets/`.

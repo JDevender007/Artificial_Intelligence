@@ -17,12 +17,12 @@ bpr:
   lr: 5.0e-3
   reg: 1.0e-5
 tower:
-  dim: 128
-  emb: 64
-  hidden: 256
+  dim: 64
+  emb: 32
+  hidden: 128
   history_len: 30
   temperature: 0.05
-  n_random_neg: 512
+  n_random_neg: 256
   logq: true
   use_features: true
   id_dropout: 0.1

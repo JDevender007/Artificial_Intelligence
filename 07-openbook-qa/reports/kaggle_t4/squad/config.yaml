@@ -16,7 +16,7 @@ data:
   n_val_articles: 8
   n_val_questions: 300
   n_test_questions: 1000
-  n_train_examples: 3000
+  n_train_examples: 6000
   split_seed: 0
 retrieval:
   chunkers:
