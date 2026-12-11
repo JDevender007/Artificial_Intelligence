@@ -108,6 +108,8 @@ Local notes (Windows laptop, RTX 3050 4 GB):
 
 Any config value can be overridden: `--set train.epochs=5 "models=[cnn]"`. Runs are **resumable**: finished (seed, model) pairs are skipped, and an interrupted model continues from `checkpoints/<run>/last.pt` (model, optimiser, scheduler, scaler, early-stopping and RNG state). On Kaggle, `notebooks/kaggle_run.ipynb` (GPU T4, Internet on, *Save & Run All*) runs MNIST, CIFAR-10 and the three ablations, then zips metrics, per-class tables and figures into `p2_results.zip`. Unzip it into `outputs/`, then copy into `reports/`.
 
+Every step in the notebook is wrapped in a `sh()` helper that tees stdout and stderr to `/kaggle/working/logs/<step>.log` and aborts on the first non-zero exit. Kaggle marks a notebook **COMPLETE** even when a cell errors, and a bare `!python` line that fails leaves nothing behind — the first attempt at this sweep came back `COMPLETE` with an output tree containing only the `git clone`, which is exactly the ambiguity the logs remove.
+
 Reproducibility: `set_seed` seeds Python, NumPy and torch, and DataLoader workers are seeded through a generator. GPU runs use `cudnn.benchmark=True` for speed, so repeat runs agree to within about 0.1–0.3 accuracy points, not bit-for-bit. Set `deterministic=true` for bit-exact runs (slower). The test `test_same_seed_same_result` checks exact reproducibility on CPU.
 
 ## Results
