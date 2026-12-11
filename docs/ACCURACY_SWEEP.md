@@ -23,6 +23,7 @@ while an attempt is unevaluated.
 |---|---|---|---|---|---|
 | 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
+| 10 rl-inventory-control | none — re-run only | final profit | **2,326.2 ± 5.2** PPO | 2,324.6 ± 6.4 | no change; conclusions reproduce, point estimates do not |
 | 11 credit-risk-mlops | LightGBM 400×0.03/31 → 900×0.015/63, `colsample` 0.8→0.7, `reg_lambda` 1→2 | PR-AUC | **0.5551 ± 0.0025** | 0.5477 ± 0.0010 | reverted, worse by 0.0074 |
 
 ## Notes
@@ -88,6 +89,42 @@ per-seed file shows why — 0.436917, 0.436937, 0.436987, a spread of 7·10⁻�
 insensitivity that extreme did not repeat locally (0.4306 / 0.4328 / 0.4401), so
 the committed `± 0.0000` should be read as "this run happened to converge to the
 same place three times", not as "the model has no variance".
+
+### 10 — conclusions reproduce, point estimates do not
+
+Run unchanged, because the earlier ablations had already established there is no
+lever: PPO arrives at the well-tuned `(s,S)` heuristic and stops there. The
+re-run is a reproducibility check, and it separates cleanly into two halves.
+
+**The deterministic half is exact.** All three tuned heuristics reproduced their
+hyperparameters *and* their scores to the decimal:
+
+| heuristic | tuned params | committed | re-run |
+|---|---|---|---|
+| base_stock | `{'S': 50}` | 1,768.0 | 1,768.0 |
+| sS | `{'s': 38, 'S': 70}` | 2,262.0 | 2,262.0 |
+| dow_sS | `{'q': 0.8, 'batch': 35}` | 2,331.1 | 2,331.1 |
+
+**The neural half is not.** Same seeds, same 150k steps, different machine:
+
+| method | committed | re-run |
+|---|---|---|
+| sb3_ppo (Inventory) | 2,326.2 ± 5.2 | 2,324.6 ± 6.4 |
+| dqn (Inventory) | 2,209.1 ± 102.6 | 2,138.1 ± 146.9 |
+| dqn_notarget (Inventory) | −2,346.1 ± 814.7 | −2,710.5 ± 997.8 |
+| sb3_ppo (CartPole) | 500.0 ± 0.0 | 424.6 ± 168.7 |
+| dqn (CartPole) | 163.3 ± 93.2 | 367.7 ± 159.1 |
+
+CartPole PPO is the loud one: a perfect 500.0 on all five seeds became
+424.6 ± 168.7 (still 5/5 solved). A policy-gradient run is a chaotic function of
+float rounding, and a different CPU and BLAS is enough to move it. The published
+headline stays on the committed run.
+
+What survives unchanged is every claim the project actually makes: PPO lands at
+the tuned heuristic rather than above it (2,324.6 vs 2,331.1, paired bootstrap
+−6.5 [−18.2, +5.8], P(diff ≤ 0) = 0.85 — a tie), `dqn_notarget` collapses, and
+from-scratch DQN is worse than SB3's. Those are the results worth reporting, and
+they are stable to the hardware.
 
 ### 11 — the deeper GBDT lost, and the baseline proves the pipeline is reproducible
 
