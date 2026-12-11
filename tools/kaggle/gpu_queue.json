@@ -1,7 +1,7 @@
 {
-  "_comment": "State for tools/kaggle/gpu_queue.ps1. 'pushed' prevents a project being pushed twice; 'queue' is the order the accuracy sweep wants. Update by hand only to skip or re-order a project.",
+  "_comment": "State for tools/kaggle/gpu_queue.ps1. 'pushed' prevents a project being pushed twice; 'queue' is the order the accuracy sweep wants. Update by hand only to skip, re-order or re-push a project.",
   "queue": [
-    "03-ppe-safety-vision",
+    "02-vision-from-scratch",
     "06-two-tower-recsys",
     "07-openbook-qa",
     "09-domain-lora",
@@ -9,9 +9,9 @@
   ],
   "pushed": [
     {
-      "project": "02-vision-from-scratch",
-      "ref": "devenderj/02-vision-from-scratch",
-      "at": "2026-12-10T17:40:00"
+      "project": "03-ppe-safety-vision",
+      "ref": "devenderj/03-ppe-safety-vision",
+      "at": "2026-12-11T09:32:21"
     },
     {
       "project": "04-intent-routing",
