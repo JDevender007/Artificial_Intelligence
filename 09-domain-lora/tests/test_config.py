@@ -9,7 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_shipped_configs_load():
     main = load_config(ROOT / "configs/main.yaml")
-    assert main.variants() == ["base", "lora_r8@400", "lora_r8@800"] and main.seeds == [0, 1, 2]
+    assert main.seeds == [0, 1, 2]
+    assert main.variants() == ["base", "lora_r16@400", "lora_r16@800"]
+    # The variant names must follow the config, so a rank change cannot leave
+    # stale r8 labels in the reports.
+    assert main.variants()[1:] == [f"lora_r{main.train.rank}@{s}" for s in main.train.checkpoints]
     smoke = load_config(ROOT / "configs/smoke.yaml")
     assert smoke.train.checkpoints[-1] == smoke.train.steps
 

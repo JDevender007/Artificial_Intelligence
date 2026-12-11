@@ -184,6 +184,6 @@ The filter is a **mitigation, not a guarantee**: CLIP-based concept filtering ha
 
 ## Future work
 
-- Compare rank 4 and 32 against the r8 and r16 runs now on record, at a fixed step budget and with the same paired noise.
+- Compare rank 4 and 32 against the r16 runs now on record, at a fixed step budget and with the same paired noise (the r8 numbers are preserved in `docs/ACCURACY_SWEEP.md`).
 - Add a pixel-space nearest-neighbour memorisation check next to the CLIP proxy.
 - Evaluate a text-encoder LoRA once the image fidelity is established.

@@ -10,7 +10,7 @@ For an interview "tell me about your projects" or a recorded intro. About 420 sp
 
 **0:20 – 1:05 · Open-book QA (P7)** — open `07-openbook-qa/README.md`, Results
 
-"This is question answering over SQuAD 2.0, where half the questions have no answer in the text. I separated the retriever from the reader. The retriever finds the right passage 95% of the time, so retrieval wasn't the problem. Plain RAG with a 1.5-billion-parameter model actually scored *below* prompting with no retrieval at all, 0.26 against 0.30 F1, because it answered almost every unanswerable question. Then I fine-tuned the reader with QLoRA on retrieved passages and dropped the gold passage 20% of the time. F1 went to 0.72, hallucinated answers fell from 47% to 6%, and 95% of its citations contain the answer. The cost is that it now refuses 39% of answerable questions, and that number is in the table too."
+"This is question answering over SQuAD 2.0, where half the questions have no answer in the text. I separated the retriever from the reader. The retriever finds the right passage 95% of the time, so retrieval wasn't the problem. Plain RAG with a 1.5-billion-parameter model actually scored *below* prompting with no retrieval at all, 0.26 against 0.30 F1, because it answered almost every unanswerable question. Then I fine-tuned the reader with QLoRA on retrieved passages and dropped the gold passage 20% of the time. F1 went to 0.74, hallucinated answers fell from 47% to just over 5%, and 95% of its citations contain the answer. The cost is that it now refuses 39% of answerable questions, and that number is in the table too."
 
 **1:05 – 1:40 · Guarded agent (P8)** — open `08-guarded-tool-agent/README.md`
 

@@ -168,20 +168,20 @@ Columns are excerpted from `retrieval.md`; recall@20 and the val ms/query column
 
 | bucket | base | prompted | ft_closed | rag | rag_nf4 | rag_ft |
 |---|---|---|---|---|---|---|
-| answerable: correct (F1>=0.5) | 0.002 | 0.079 | 0.047 | 0.208 | 0.166 | 0.243 |
-| answerable: false abstain | 0.001 | 0.157 | 0.336 | 0.008 | 0.001 | 0.189 |
+| answerable: correct (F1>=0.5) | 0.002 | 0.079 | 0.059 | 0.208 | 0.159 | 0.264 |
+| answerable: false abstain | 0.001 | 0.157 | 0.301 | 0.008 | 0.002 | 0.168 |
 | answerable: retrieval miss | 0.000 | 0.000 | 0.000 | 0.018 | 0.019 | 0.019 |
-| answerable: wrong span | 0.467 | 0.234 | 0.087 | 0.236 | 0.284 | 0.019 |
-| unanswerable: abstained (correct) | 0.001 | 0.229 | 0.441 | 0.058 | 0.025 | 0.470 |
-| unanswerable: answered (hallucination) | 0.529 | 0.301 | 0.089 | 0.472 | 0.505 | 0.060 |
+| answerable: wrong span | 0.467 | 0.234 | 0.110 | 0.236 | 0.290 | 0.019 |
+| unanswerable: abstained (correct) | 0.001 | 0.229 | 0.419 | 0.058 | 0.028 | 0.476 |
+| unanswerable: answered (hallucination) | 0.529 | 0.301 | 0.111 | 0.472 | 0.502 | 0.054 |
 
 ### What the numbers say
 
 1. **Retrieval was not the bottleneck; the reader was.** The chosen retriever puts the gold passage in the top 5 for 95.5% of answerable questions, and only 1.8% of test questions are retrieval misses. Plain RAG still answers 47.2% of the test set confidently when the true answer is "no answer". As a result its full-set F1 (0.257) is **below** closed-book prompting (0.302, paired CI of the difference [+0.006, +0.083]). Retrieval does raise answerable-only F1 (0.155 → 0.424). It also invites the model to extract *something* from the passages.
-2. **The RAG fine-tune fixes abstention and citation together.** `rag_ft` reaches F1 0.719 ± 0.011 with low variance across seeds. Hallucinated answers to unanswerable questions fall from 47.2% to 6.0%. The cited passage contains the answer 95.2% of the time (plain RAG: 38.3%), and token-overlap faithfulness rises from 0.546 to 0.971.
-3. **It is not free.** `rag_ft` wrongly abstains on 38.8% ± 4.7% of answerable questions, against 2.6% for plain RAG. The `p_drop_gold=0.2` training choice moved the model toward caution. Its answerable-only F1 is 0.544, which is good but not as good as the full-set number suggests, because 53% of the test set rewards abstaining.
-4. **`ft_closed` mostly learned to abstain.** Its 0.475 full-set F1 comes from no-answer accuracy 0.803. Its answerable-only F1 is 0.106, below the untuned prompted model's 0.155: it abstains on 68% of answerable questions. Most of its F1 comes from abstaining, not from knowing answers.
-5. **NF4 inference is worse and slower here.** With the same retrieval, a 4-bit reader loses 0.074 F1 (CI [-0.097, -0.052]) and takes 324 vs 194 ms per question on a T4. The dequantisation overhead outweighs the memory savings for a 1.5B model.
+2. **The RAG fine-tune fixes abstention and citation together.** `rag_ft` reaches F1 0.735 ± 0.008 with low variance across seeds. Hallucinated answers to unanswerable questions fall from 47.2% to 5.4%. The cited passage contains the answer 96.3% of the time (plain RAG: 38.3%), and token-overlap faithfulness rises from 0.546 to 0.971.
+3. **It is not free.** `rag_ft` wrongly abstains on 38.9% ± 3.7% of answerable questions, against 2.6% for plain RAG. The `p_drop_gold=0.2` training choice moved the model toward caution. Its answerable-only F1 is 0.553, which is good but not as good as the full-set number suggests, because 53% of the test set rewards abstaining.
+4. **`ft_closed` mostly learned to abstain.** Its 0.465 full-set F1 comes from no-answer accuracy 0.769. Its answerable-only F1 is 0.121, below the untuned prompted model's 0.155: it abstains on 64% of answerable questions. Most of its F1 comes from abstaining, not from knowing answers.
+5. **NF4 inference is worse here, and no faster.** With the same retrieval, a 4-bit reader loses 0.079 F1 (CI [-0.102, -0.058]) and takes 208 vs 206 ms per question on a T4. For a 1.5B model the dequantisation overhead cancels the memory savings without buying latency.
 6. **The reranker hurts 100-word windows.** On paragraphs it is the best test setup (recall@1 0.862, MRR 0.912). On windows it drops val recall@1 from 0.719 to 0.467. One untested explanation is that the cross-encoder favours fragments that repeat query words over the window that holds the answer. It also costs 100–200× the latency (54–115 ms vs 0.5 ms per query). Validation chose window + hybrid. Paragraph + rerank would have been slightly better on test (recall@5 0.970 vs 0.955), but switching after looking at test would be test-set selection, so the choice stands.
 
 **Training cost** (from `squad/ft_logs/`): 375 optimizer steps per seed (6,000 examples, effective batch 16, one epoch) on a T4. The closed-book adapter trains in about 14 min at 3.5 GB peak memory. The RAG adapter, with 5 passages per example, takes about 93 min at 11.8 GB.
@@ -217,7 +217,7 @@ The tables above are copied from these files, never retyped. `predictions/` cont
 - The fine-tune sees 6,000 examples for one epoch — enough to change behaviour, not to claim domain adaptation.
 - The untuned variants (`base`, `prompted`, `rag`, `rag_nf4`) are single greedy runs, so they have no seed spread. Their uncertainty is the bootstrap CI over questions.
 - `base` gets the bare question with no answer-format instruction. Its near-zero F1 mostly measures verbose replies against short SQuAD spans, not missing knowledge.
-- `rag_ft`'s 38.8% false-abstain rate is a real cost that the full-set F1 hides; `p_drop_gold` was not swept.
+- `rag_ft`'s 38.9% false-abstain rate is a real cost that the full-set F1 hides; `p_drop_gold` was not swept.
 - The outcome buckets and failure examples use seed 0 of each trained variant only.
 - Licence: SQuAD is CC BY-SA 4.0 (share-alike) and Qwen2.5 has its own licence; check both before redistributing a fine-tuned adapter.
 
