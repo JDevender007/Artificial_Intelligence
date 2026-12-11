@@ -120,29 +120,34 @@ Real runs on a Kaggle T4, test set, mean ± std over seeds 0, 1, 2. The committe
 
 | dataset | model | test acc | macro-F1 | test loss | params (M) | train min | img/s |
 |---|---|---|---|---|---|---|---|
-| MNIST | linear (baseline) | 0.8502 ± 0.0041 | 0.8477 ± 0.0046 | 0.5601 ± 0.0049 | 0.01 | 1.8 | 7,041 |
-| MNIST | mlp | 0.9883 ± 0.0003 | 0.9882 ± 0.0003 | 0.0367 ± 0.0011 | 0.5 | 2.0 | 6,791 |
-| MNIST | cnn | **0.9964 ± 0.0006** | 0.9964 ± 0.0006 | 0.0105 ± 0.0010 | 1.1 | 2.2 | 6,234 |
-| CIFAR-10 | linear (baseline) | 0.3266 ± 0.0042 | 0.3101 ± 0.0062 | 1.9625 ± 0.0095 | 0.03 | 0.8 | 5,599 |
-| CIFAR-10 | mlp | 0.5752 ± 0.0034 | 0.5697 ± 0.0030 | 1.1887 ± 0.0035 | 1.7 | 4.1 | 5,458 |
-| CIFAR-10 | cnn | 0.9055 ± 0.0005 | 0.9054 ± 0.0005 | 0.3086 ± 0.0031 | 1.1 | 4.3 | 5,179 |
-| CIFAR-10 | resnet18 (ImageNet-pretrained, 128 px) | **0.9535 ± 0.0011** | 0.9534 ± 0.0011 | 0.1450 ± 0.0014 | 11.2 | 2.9 | 2,076 |
+| MNIST | linear (baseline) | 0.8502 ± 0.0041 | 0.8477 ± 0.0046 | 0.5601 ± 0.0049 | 0.01 | 1.7 | 7,704 |
+| MNIST | mlp | 0.9883 ± 0.0003 | 0.9882 ± 0.0003 | 0.0367 ± 0.0011 | 0.5 | 1.9 | 7,395 |
+| MNIST | cnn | **0.9963 ± 0.0004** | 0.9962 ± 0.0004 | 0.0107 ± 0.0010 | 1.1 | 2.1 | 6,813 |
+| CIFAR-10 | linear (baseline) | 0.3266 ± 0.0042 | 0.3101 ± 0.0062 | 1.9625 ± 0.0095 | 0.03 | 0.7 | 6,112 |
+| CIFAR-10 | mlp | 0.5752 ± 0.0034 | 0.5697 ± 0.0030 | 1.1887 ± 0.0035 | 1.7 | 3.8 | 5,871 |
+| CIFAR-10 | cnn | 0.9068 ± 0.0013 | 0.9066 ± 0.0012 | 0.3321 ± 0.0006 | 1.1 | 4.1 | 5,547 |
+| CIFAR-10 | resnet18 (ImageNet-pretrained, 224 px) | **0.9613 ± 0.0017** | 0.9613 ± 0.0017 | 0.1237 ± 0.0046 | 11.2 | 6.7 | 898 |
+
+The ResNet now sees 224 px, the resolution its ImageNet weights were trained at, with batch 64 to
+fit a 16 GB T4; the from-scratch CNN uses label smoothing 0.1. Both are in `configs/cifar10.yaml`.
+At 128 px the ResNet scored 0.9535 ± 0.0011 on the same test set, so the resolution change was worth
++0.008 — the only accuracy lever in this project that survived its own test.
 
 Ablations (from-scratch CNN, CIFAR-10, 3 seeds; one change each vs the full recipe):
 
 | variant | test acc | Δ vs full | train min | img/s |
 |---|---|---|---|---|
-| full recipe (aug + OneCycle + AMP) | 0.9055 ± 0.0005 | – | 4.3 | 5,179 |
-| no mixed precision (fp32) | 0.9083 ± 0.0027 | +0.3 (tie) | 9.0 | 2,499 |
-| no augmentation | 0.8158 ± 0.0164 | −9.0 | 1.8 | 7,112 |
-| no OneCycle (constant LR) | 0.8323 ± 0.0225 | −7.3 | 3.3 | 5,231 |
+| full recipe (aug + OneCycle + AMP) | 0.9068 ± 0.0013 | – | 4.1 | 5,547 |
+| no mixed precision (fp32) | 0.9080 ± 0.0032 | +0.1 (tie) | 9.0 | 2,484 |
+| no augmentation | 0.8447 ± 0.0380 | −6.2 | 2.5 | 7,270 |
+| no OneCycle (constant LR) | 0.8394 ± 0.0199 | −6.7 | 3.6 | 5,266 |
 
 What the numbers say:
 
 - **Convolution is the big step.** On CIFAR-10 the CNN (1.1M params) beats the MLP (1.7M params) by 33 points with fewer parameters, so the inductive bias matters, not the size. On MNIST the gap is only 0.8 points.
-- **Pretraining adds 4.8 points** (0.9535 vs 0.9055) in fewer minutes. This mixes pretraining with ~10× capacity and 128 px inputs; see Limitations.
-- **Mixed precision roughly doubles throughput** (5,179 vs 2,499 img/s, 2.1×) at equal accuracy: the +0.3 for fp32 is within about 1 std of the fp32 runs.
-- **Augmentation and the LR schedule each matter a lot:** −9.0 and −7.3 points. Without them the runs also have 30-45× higher seed std (0.016-0.023 vs 0.0005) and stop early: no-aug ran 16.7 ± 3.2 of 30 epochs before early stopping, because val loss starts rising (overfitting).
+- **Pretraining adds 5.5 points** (0.9613 vs 0.9068), but it is the slowest row: 6.7 minutes against 4.1 at 898 vs 5,547 img/s. This mixes pretraining with ~10× capacity and 224 px inputs; see Limitations.
+- **Mixed precision roughly doubles throughput** (5,547 vs 2,484 img/s, 2.2×) at equal accuracy: the +0.1 for fp32 is well inside 1 std of the fp32 runs.
+- **Augmentation and the LR schedule each matter a lot:** −6.2 and −6.7 points. Without them the runs also have 15–29× higher seed std (0.020–0.038 vs 0.0013) and stop early: no-aug ran 24.0 ± 7.9 of 30 epochs before early stopping, because val loss starts rising (overfitting).
 - **The linear baseline is under-trained, so read it as a floor, not a tuned baseline.** It shares the deep models' recipe (augmentation, OneCycle with momentum, early-stopping patience 5). On CIFAR-10 its best epoch is 1 of 6 on every seed, and on MNIST it reaches 0.850, whereas softmax regression on MNIST is commonly reported at about 0.92. A fair rerun would turn augmentation off and use a lower constant LR for `linear`. This does not change the ranking, which is far apart, but the "+X over baseline" gaps above are larger than they would be against a tuned linear model.
 
 ## Error analysis
@@ -152,7 +157,7 @@ Per-class accuracy and the most frequent confusions for every model are written 
 ## Limitations
 
 - CIFAR-10 at 32 px is a well-solved benchmark. The point here is the engineering and the controlled comparison, not a state-of-the-art number.
-- ResNet-18 sees upsampled 128 px inputs and ~11× more parameters, so "pretrained beats scratch" mixes two effects: pretraining and capacity. The `resnet18` from-scratch ablation (stretch goal) separates them.
+- ResNet-18 sees upsampled 224 px inputs and ~11× more parameters, so "pretrained beats scratch" mixes two effects: pretraining and capacity. The `resnet18` from-scratch ablation (stretch goal) separates them.
 - Three seeds give a rough std only. Differences smaller than about 2 std should be treated as ties.
 - `cudnn.benchmark` trades bit-exact reproducibility for speed (see above).
 

@@ -1,84 +1,92 @@
-06:38:52 | INFO | Config: {'name': 'no_sched', 'output_dir': '/kaggle/working/outputs/abl_no_sched', 'seeds': [0, 1, 2], 'models': ['cnn'], 'deterministic': False, 'tensorboard': True, 'data': {'dataset': 'cifar10', 'data_dir': '/kaggle/working/data', 'val_size': 5000, 'split_seed': 42, 'augment': True, 'num_workers': 4, 'limit_train': None, 'resnet_img_size': 128}, 'train': {'epochs': 30, 'batch_size': 128, 'lr': 0.01, 'weight_decay': 0.0005, 'optimizer': 'sgd', 'momentum': 0.9, 'scheduler': 'none', 'amp': True, 'early_stop_patience': 5, 'label_smoothing': 0.0, 'grad_clip': None}, 'model_overrides': {'linear': {'epochs': 15, 'lr': 0.01}, 'resnet18': {'epochs': 8, 'lr': 0.01}}}
-06:38:53 | INFO | Environment: {'torch': '2.11.0+cu130', 'device': 'cuda', 'gpu': 'Tesla T4'}
-06:38:59 | INFO | seed=0 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
-06:39:10 | INFO |   epoch   1  train 1.5380/0.4268  val 1.3475/0.5228  lr 1.00e-02  4572 img/s
-06:39:19 | INFO |   epoch   2  train 1.1504/0.5850  val 1.0412/0.6412  lr 1.00e-02  5261 img/s
-06:39:28 | INFO |   epoch   3  train 0.9868/0.6479  val 0.9390/0.6664  lr 1.00e-02  5203 img/s
-06:39:38 | INFO |   epoch   4  train 0.8714/0.6895  val 0.9349/0.6676  lr 1.00e-02  5064 img/s
-06:39:47 | INFO |   epoch   5  train 0.7917/0.7223  val 1.0404/0.6730  lr 1.00e-02  5190 img/s
-06:39:56 | INFO |   epoch   6  train 0.7317/0.7453  val 0.8394/0.7212  lr 1.00e-02  5219 img/s
-06:40:06 | INFO |   epoch   7  train 0.6786/0.7630  val 0.8283/0.7246  lr 1.00e-02  5167 img/s
-06:40:15 | INFO |   epoch   8  train 0.6356/0.7782  val 0.6345/0.7806  lr 1.00e-02  5181 img/s
-06:40:24 | INFO |   epoch   9  train 0.5941/0.7933  val 0.6006/0.8016  lr 1.00e-02  5182 img/s
-06:40:33 | INFO |   epoch  10  train 0.5701/0.8014  val 0.6526/0.7826  lr 1.00e-02  5208 img/s
-06:40:43 | INFO |   epoch  11  train 0.5424/0.8133  val 0.5608/0.8140  lr 1.00e-02  5187 img/s
-06:40:52 | INFO |   epoch  12  train 0.5154/0.8207  val 0.6135/0.7996  lr 1.00e-02  5174 img/s
-06:41:01 | INFO |   epoch  13  train 0.4910/0.8300  val 0.5215/0.8230  lr 1.00e-02  5229 img/s
-06:41:10 | INFO |   epoch  14  train 0.4687/0.8381  val 0.6643/0.7826  lr 1.00e-02  5213 img/s
-06:41:20 | INFO |   epoch  15  train 0.4547/0.8428  val 0.5647/0.8216  lr 1.00e-02  5228 img/s
-06:41:29 | INFO |   epoch  16  train 0.4363/0.8498  val 0.5540/0.8140  lr 1.00e-02  5214 img/s
-06:41:38 | INFO |   epoch  17  train 0.4183/0.8558  val 0.4781/0.8360  lr 1.00e-02  5211 img/s
-06:41:47 | INFO |   epoch  18  train 0.4029/0.8601  val 0.5460/0.8236  lr 1.00e-02  5272 img/s
-06:41:56 | INFO |   epoch  19  train 0.3909/0.8652  val 0.5208/0.8302  lr 1.00e-02  5265 img/s
-06:42:06 | INFO |   epoch  20  train 0.3795/0.8688  val 0.4988/0.8412  lr 1.00e-02  5170 img/s
-06:42:15 | INFO |   epoch  21  train 0.3650/0.8730  val 0.4952/0.8400  lr 1.00e-02  5266 img/s
-06:42:24 | INFO |   epoch  22  train 0.3580/0.8767  val 0.4916/0.8460  lr 1.00e-02  5178 img/s
-06:42:26 | INFO | seed=0 cnn       test_acc=0.8299 macro_f1=0.8294 best_epoch=17/22 (3.2 min)
-06:42:29 | INFO | seed=1 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
-06:42:38 | INFO |   epoch   1  train 1.5390/0.4308  val 1.3490/0.5090  lr 1.00e-02  5173 img/s
-06:42:47 | INFO |   epoch   2  train 1.1633/0.5793  val 1.0748/0.6240  lr 1.00e-02  5307 img/s
-06:42:56 | INFO |   epoch   3  train 0.9957/0.6428  val 1.1892/0.5970  lr 1.00e-02  5286 img/s
-06:43:05 | INFO |   epoch   4  train 0.8847/0.6832  val 0.9622/0.6700  lr 1.00e-02  5233 img/s
-06:43:15 | INFO |   epoch   5  train 0.8018/0.7173  val 0.7422/0.7422  lr 1.00e-02  5269 img/s
-06:43:24 | INFO |   epoch   6  train 0.7403/0.7398  val 0.8531/0.7082  lr 1.00e-02  5277 img/s
-06:43:33 | INFO |   epoch   7  train 0.6841/0.7596  val 0.9463/0.6964  lr 1.00e-02  5221 img/s
-06:43:42 | INFO |   epoch   8  train 0.6447/0.7755  val 0.6857/0.7708  lr 1.00e-02  5202 img/s
-06:43:51 | INFO |   epoch   9  train 0.6048/0.7907  val 0.6592/0.7720  lr 1.00e-02  5241 img/s
-06:44:01 | INFO |   epoch  10  train 0.5766/0.8002  val 0.6901/0.7614  lr 1.00e-02  5283 img/s
-06:44:10 | INFO |   epoch  11  train 0.5458/0.8115  val 0.6021/0.8000  lr 1.00e-02  5201 img/s
-06:44:19 | INFO |   epoch  12  train 0.5233/0.8190  val 0.5478/0.8084  lr 1.00e-02  5259 img/s
-06:44:28 | INFO |   epoch  13  train 0.4990/0.8263  val 0.5061/0.8264  lr 1.00e-02  5228 img/s
-06:44:37 | INFO |   epoch  14  train 0.4756/0.8368  val 0.7758/0.7598  lr 1.00e-02  5256 img/s
-06:44:47 | INFO |   epoch  15  train 0.4641/0.8392  val 0.5039/0.8344  lr 1.00e-02  5222 img/s
-06:44:56 | INFO |   epoch  16  train 0.4401/0.8496  val 0.5669/0.8042  lr 1.00e-02  5241 img/s
-06:45:05 | INFO |   epoch  17  train 0.4233/0.8539  val 0.4924/0.8384  lr 1.00e-02  5228 img/s
-06:45:14 | INFO |   epoch  18  train 0.4112/0.8582  val 0.5730/0.8136  lr 1.00e-02  5299 img/s
-06:45:23 | INFO |   epoch  19  train 0.3940/0.8620  val 0.4822/0.8446  lr 1.00e-02  5252 img/s
-06:45:32 | INFO |   epoch  20  train 0.3799/0.8696  val 0.5360/0.8236  lr 1.00e-02  5286 img/s
-06:45:42 | INFO |   epoch  21  train 0.3678/0.8738  val 0.5399/0.8230  lr 1.00e-02  5219 img/s
-06:45:51 | INFO |   epoch  22  train 0.3566/0.8772  val 0.5506/0.8268  lr 1.00e-02  5291 img/s
-06:46:00 | INFO |   epoch  23  train 0.3474/0.8796  val 0.4819/0.8448  lr 1.00e-02  5324 img/s
-06:46:09 | INFO |   epoch  24  train 0.3358/0.8838  val 0.5246/0.8338  lr 1.00e-02  5296 img/s
-06:46:18 | INFO |   epoch  25  train 0.3245/0.8864  val 0.4989/0.8424  lr 1.00e-02  5287 img/s
-06:46:27 | INFO |   epoch  26  train 0.3189/0.8898  val 0.4055/0.8682  lr 1.00e-02  5335 img/s
-06:46:36 | INFO |   epoch  27  train 0.3041/0.8954  val 0.6639/0.7948  lr 1.00e-02  5329 img/s
-06:46:45 | INFO |   epoch  28  train 0.2994/0.8958  val 0.4653/0.8564  lr 1.00e-02  5203 img/s
-06:46:54 | INFO |   epoch  29  train 0.2894/0.9002  val 0.4580/0.8566  lr 1.00e-02  5286 img/s
-06:47:04 | INFO |   epoch  30  train 0.2772/0.9036  val 0.4457/0.8594  lr 1.00e-02  5231 img/s
-06:47:05 | INFO | seed=1 cnn       test_acc=0.8559 macro_f1=0.8556 best_epoch=26/30 (4.3 min)
-06:47:08 | INFO | seed=2 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
-06:47:17 | INFO |   epoch   1  train 1.5274/0.4332  val 1.3371/0.5232  lr 1.00e-02  5269 img/s
-06:47:26 | INFO |   epoch   2  train 1.1474/0.5841  val 0.9803/0.6530  lr 1.00e-02  5341 img/s
-06:47:35 | INFO |   epoch   3  train 0.9822/0.6514  val 1.1005/0.6286  lr 1.00e-02  5311 img/s
-06:47:44 | INFO |   epoch   4  train 0.8688/0.6920  val 0.8081/0.7256  lr 1.00e-02  5245 img/s
-06:47:54 | INFO |   epoch   5  train 0.7921/0.7220  val 0.9024/0.6962  lr 1.00e-02  5290 img/s
-06:48:03 | INFO |   epoch   6  train 0.7296/0.7476  val 0.7181/0.7506  lr 1.00e-02  5255 img/s
-06:48:12 | INFO |   epoch   7  train 0.6755/0.7641  val 0.7138/0.7580  lr 1.00e-02  5264 img/s
-06:48:21 | INFO |   epoch   8  train 0.6361/0.7789  val 0.7764/0.7456  lr 1.00e-02  5307 img/s
-06:48:30 | INFO |   epoch   9  train 0.5946/0.7942  val 0.6420/0.7762  lr 1.00e-02  5347 img/s
-06:48:39 | INFO |   epoch  10  train 0.5640/0.8065  val 0.6077/0.7840  lr 1.00e-02  5245 img/s
-06:48:48 | INFO |   epoch  11  train 0.5406/0.8124  val 0.8400/0.7328  lr 1.00e-02  5245 img/s
-06:48:57 | INFO |   epoch  12  train 0.5159/0.8212  val 0.5663/0.8098  lr 1.00e-02  5321 img/s
-06:49:07 | INFO |   epoch  13  train 0.4939/0.8308  val 0.5458/0.8186  lr 1.00e-02  5234 img/s
-06:49:16 | INFO |   epoch  14  train 0.4704/0.8367  val 0.5772/0.8124  lr 1.00e-02  5144 img/s
-06:49:25 | INFO |   epoch  15  train 0.4514/0.8446  val 0.6653/0.7794  lr 1.00e-02  5203 img/s
-06:49:35 | INFO |   epoch  16  train 0.4353/0.8504  val 0.6142/0.8026  lr 1.00e-02  5227 img/s
-06:49:44 | INFO |   epoch  17  train 0.4176/0.8559  val 0.5835/0.8106  lr 1.00e-02  5163 img/s
-06:49:53 | INFO |   epoch  18  train 0.4069/0.8601  val 0.5482/0.8210  lr 1.00e-02  5220 img/s
-06:49:55 | INFO | seed=2 cnn       test_acc=0.8110 macro_f1=0.8093 best_epoch=13/18 (2.6 min)
-06:49:55 | INFO | 
+06:11:50 | INFO | Config: {'name': 'no_sched', 'output_dir': '/kaggle/working/outputs/abl_no_sched', 'seeds': [0, 1, 2], 'models': ['cnn'], 'deterministic': False, 'tensorboard': True, 'data': {'dataset': 'cifar10', 'data_dir': '/kaggle/working/data', 'val_size': 5000, 'split_seed': 42, 'augment': True, 'num_workers': 4, 'limit_train': None, 'resnet_img_size': 224}, 'train': {'epochs': 30, 'batch_size': 128, 'lr': 0.01, 'weight_decay': 0.0005, 'optimizer': 'sgd', 'momentum': 0.9, 'scheduler': 'none', 'amp': True, 'early_stop_patience': 5, 'label_smoothing': 0.0, 'grad_clip': None}, 'model_overrides': {'linear': {'epochs': 15, 'lr': 0.01}, 'cnn': {'label_smoothing': 0.1}, 'resnet18': {'epochs': 8, 'lr': 0.01, 'batch_size': 64}}}
+06:11:50 | INFO | Environment: {'torch': '2.11.0+cu130', 'device': 'cuda', 'gpu': 'Tesla T4'}
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796969515.977371    1615 cudart_stub.cc:31] Could not find cuda drivers on your machine, GPU will not be used.
+06:11:56 | INFO | seed=0 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
+06:12:07 | INFO |   epoch   1  train 1.7336/0.4171  val 1.2969/0.5442  lr 1.00e-02  4633 img/s
+06:12:16 | INFO |   epoch   2  train 1.4555/0.5678  val 1.0653/0.6242  lr 1.00e-02  5290 img/s
+06:12:25 | INFO |   epoch   3  train 1.3345/0.6335  val 1.0255/0.6360  lr 1.00e-02  5358 img/s
+06:12:34 | INFO |   epoch   4  train 1.2470/0.6784  val 0.8914/0.6904  lr 1.00e-02  5380 img/s
+06:12:43 | INFO |   epoch   5  train 1.1882/0.7086  val 1.0065/0.6654  lr 1.00e-02  5321 img/s
+06:12:52 | INFO |   epoch   6  train 1.1422/0.7311  val 0.8466/0.7150  lr 1.00e-02  5249 img/s
+06:13:01 | INFO |   epoch   7  train 1.1049/0.7501  val 0.7706/0.7442  lr 1.00e-02  5324 img/s
+06:13:10 | INFO |   epoch   8  train 1.0694/0.7682  val 0.7234/0.7566  lr 1.00e-02  5342 img/s
+06:13:19 | INFO |   epoch   9  train 1.0417/0.7838  val 0.6667/0.7858  lr 1.00e-02  5324 img/s
+06:13:28 | INFO |   epoch  10  train 1.0194/0.7922  val 0.7458/0.7498  lr 1.00e-02  5314 img/s
+06:13:37 | INFO |   epoch  11  train 1.0022/0.8016  val 0.6633/0.7814  lr 1.00e-02  5346 img/s
+06:13:46 | INFO |   epoch  12  train 0.9801/0.8112  val 0.6258/0.7984  lr 1.00e-02  5368 img/s
+06:13:56 | INFO |   epoch  13  train 0.9609/0.8201  val 0.6307/0.7894  lr 1.00e-02  5260 img/s
+06:14:05 | INFO |   epoch  14  train 0.9479/0.8275  val 0.6061/0.7978  lr 1.00e-02  5316 img/s
+06:14:14 | INFO |   epoch  15  train 0.9329/0.8351  val 0.5702/0.8210  lr 1.00e-02  5311 img/s
+06:14:23 | INFO |   epoch  16  train 0.9189/0.8425  val 0.5953/0.8046  lr 1.00e-02  5326 img/s
+06:14:32 | INFO |   epoch  17  train 0.9077/0.8464  val 0.5674/0.8116  lr 1.00e-02  5341 img/s
+06:14:41 | INFO |   epoch  18  train 0.8965/0.8521  val 0.5766/0.8190  lr 1.00e-02  5292 img/s
+06:14:50 | INFO |   epoch  19  train 0.8881/0.8571  val 0.5618/0.8156  lr 1.00e-02  5347 img/s
+06:14:59 | INFO |   epoch  20  train 0.8789/0.8610  val 0.4839/0.8504  lr 1.00e-02  5365 img/s
+06:15:08 | INFO |   epoch  21  train 0.8677/0.8651  val 0.4960/0.8460  lr 1.00e-02  5336 img/s
+06:15:17 | INFO |   epoch  22  train 0.8573/0.8699  val 0.4817/0.8514  lr 1.00e-02  5265 img/s
+06:15:26 | INFO |   epoch  23  train 0.8483/0.8741  val 0.4457/0.8624  lr 1.00e-02  5368 img/s
+06:15:35 | INFO |   epoch  24  train 0.8424/0.8774  val 0.4600/0.8570  lr 1.00e-02  5364 img/s
+06:15:44 | INFO |   epoch  25  train 0.8317/0.8816  val 0.5233/0.8328  lr 1.00e-02  5333 img/s
+06:15:53 | INFO |   epoch  26  train 0.8254/0.8849  val 0.4510/0.8578  lr 1.00e-02  5201 img/s
+06:16:02 | INFO |   epoch  27  train 0.8167/0.8885  val 0.4764/0.8534  lr 1.00e-02  5271 img/s
+06:16:12 | INFO |   epoch  28  train 0.8138/0.8916  val 0.4582/0.8568  lr 1.00e-02  5293 img/s
+06:16:13 | INFO | seed=0 cnn       test_acc=0.8493 macro_f1=0.8493 best_epoch=23/28 (4.0 min)
+06:16:16 | INFO | seed=1 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
+06:16:25 | INFO |   epoch   1  train 1.7301/0.4239  val 1.2954/0.5356  lr 1.00e-02  5120 img/s
+06:16:35 | INFO |   epoch   2  train 1.4546/0.5695  val 1.0950/0.6148  lr 1.00e-02  5271 img/s
+06:16:44 | INFO |   epoch   3  train 1.3377/0.6317  val 1.0492/0.6356  lr 1.00e-02  5210 img/s
+06:16:53 | INFO |   epoch   4  train 1.2585/0.6698  val 0.9600/0.6650  lr 1.00e-02  5205 img/s
+06:17:02 | INFO |   epoch   5  train 1.1962/0.7027  val 0.7917/0.7426  lr 1.00e-02  5157 img/s
+06:17:12 | INFO |   epoch   6  train 1.1520/0.7257  val 0.8221/0.7160  lr 1.00e-02  5238 img/s
+06:17:21 | INFO |   epoch   7  train 1.1107/0.7452  val 0.7778/0.7400  lr 1.00e-02  5217 img/s
+06:17:30 | INFO |   epoch   8  train 1.0771/0.7642  val 0.7898/0.7342  lr 1.00e-02  5214 img/s
+06:17:39 | INFO |   epoch   9  train 1.0520/0.7777  val 0.7379/0.7530  lr 1.00e-02  5236 img/s
+06:17:48 | INFO |   epoch  10  train 1.0270/0.7880  val 0.7216/0.7584  lr 1.00e-02  5244 img/s
+06:17:58 | INFO |   epoch  11  train 1.0042/0.7989  val 0.6195/0.7968  lr 1.00e-02  5231 img/s
+06:18:07 | INFO |   epoch  12  train 0.9849/0.8107  val 0.6303/0.7964  lr 1.00e-02  5268 img/s
+06:18:16 | INFO |   epoch  13  train 0.9693/0.8163  val 0.5899/0.8084  lr 1.00e-02  5192 img/s
+06:18:25 | INFO |   epoch  14  train 0.9505/0.8252  val 0.6228/0.7978  lr 1.00e-02  5283 img/s
+06:18:34 | INFO |   epoch  15  train 0.9380/0.8323  val 0.5527/0.8274  lr 1.00e-02  5309 img/s
+06:18:43 | INFO |   epoch  16  train 0.9234/0.8386  val 0.5531/0.8226  lr 1.00e-02  5304 img/s
+06:18:53 | INFO |   epoch  17  train 0.9118/0.8455  val 0.5459/0.8336  lr 1.00e-02  5162 img/s
+06:19:02 | INFO |   epoch  18  train 0.9012/0.8499  val 0.5431/0.8304  lr 1.00e-02  5284 img/s
+06:19:11 | INFO |   epoch  19  train 0.8884/0.8542  val 0.5212/0.8362  lr 1.00e-02  5289 img/s
+06:19:20 | INFO |   epoch  20  train 0.8806/0.8597  val 0.5328/0.8340  lr 1.00e-02  5257 img/s
+06:19:29 | INFO |   epoch  21  train 0.8688/0.8633  val 0.5822/0.8162  lr 1.00e-02  5212 img/s
+06:19:38 | INFO |   epoch  22  train 0.8607/0.8677  val 0.4787/0.8546  lr 1.00e-02  5357 img/s
+06:19:47 | INFO |   epoch  23  train 0.8530/0.8703  val 0.4799/0.8458  lr 1.00e-02  5252 img/s
+06:19:57 | INFO |   epoch  24  train 0.8448/0.8755  val 0.4935/0.8510  lr 1.00e-02  5201 img/s
+06:20:06 | INFO |   epoch  25  train 0.8344/0.8828  val 0.4780/0.8532  lr 1.00e-02  5172 img/s
+06:20:15 | INFO |   epoch  26  train 0.8298/0.8828  val 0.4543/0.8648  lr 1.00e-02  5278 img/s
+06:20:24 | INFO |   epoch  27  train 0.8215/0.8871  val 0.5783/0.8072  lr 1.00e-02  5238 img/s
+06:20:33 | INFO |   epoch  28  train 0.8142/0.8912  val 0.4403/0.8648  lr 1.00e-02  5253 img/s
+06:20:43 | INFO |   epoch  29  train 0.8080/0.8919  val 0.4918/0.8500  lr 1.00e-02  5223 img/s
+06:20:52 | INFO |   epoch  30  train 0.8014/0.8968  val 0.4684/0.8558  lr 1.00e-02  5226 img/s
+06:20:53 | INFO | seed=1 cnn       test_acc=0.8524 macro_f1=0.8529 best_epoch=28/30 (4.3 min)
+06:20:56 | INFO | seed=2 model=cnn params=1.15M train=45000 val=5000 test=10000 epochs<=30
+06:21:06 | INFO |   epoch   1  train 1.7189/0.4271  val 1.3603/0.5104  lr 1.00e-02  5144 img/s
+06:21:15 | INFO |   epoch   2  train 1.4456/0.5744  val 1.0350/0.6388  lr 1.00e-02  5220 img/s
+06:21:24 | INFO |   epoch   3  train 1.3300/0.6348  val 1.0735/0.6236  lr 1.00e-02  5319 img/s
+06:21:33 | INFO |   epoch   4  train 1.2484/0.6775  val 0.8528/0.7162  lr 1.00e-02  5269 img/s
+06:21:42 | INFO |   epoch   5  train 1.1913/0.7075  val 0.8177/0.7182  lr 1.00e-02  5351 img/s
+06:21:51 | INFO |   epoch   6  train 1.1421/0.7319  val 0.8315/0.7060  lr 1.00e-02  5190 img/s
+06:22:01 | INFO |   epoch   7  train 1.1027/0.7508  val 0.7190/0.7570  lr 1.00e-02  5200 img/s
+06:22:10 | INFO |   epoch   8  train 1.0724/0.7673  val 0.7787/0.7336  lr 1.00e-02  5298 img/s
+06:22:19 | INFO |   epoch   9  train 1.0435/0.7808  val 0.6570/0.7850  lr 1.00e-02  5340 img/s
+06:22:28 | INFO |   epoch  10  train 1.0192/0.7930  val 0.6544/0.7828  lr 1.00e-02  5245 img/s
+06:22:37 | INFO |   epoch  11  train 1.0022/0.8015  val 0.7475/0.7452  lr 1.00e-02  5265 img/s
+06:22:46 | INFO |   epoch  12  train 0.9827/0.8114  val 0.6643/0.7788  lr 1.00e-02  5296 img/s
+06:22:55 | INFO |   epoch  13  train 0.9645/0.8194  val 0.5454/0.8256  lr 1.00e-02  5247 img/s
+06:23:04 | INFO |   epoch  14  train 0.9502/0.8258  val 0.5981/0.8028  lr 1.00e-02  5239 img/s
+06:23:14 | INFO |   epoch  15  train 0.9360/0.8322  val 0.6192/0.7946  lr 1.00e-02  5290 img/s
+06:23:23 | INFO |   epoch  16  train 0.9232/0.8396  val 0.5590/0.8230  lr 1.00e-02  5275 img/s
+06:23:32 | INFO |   epoch  17  train 0.9085/0.8471  val 0.5504/0.8282  lr 1.00e-02  5343 img/s
+06:23:41 | INFO |   epoch  18  train 0.8995/0.8527  val 0.5911/0.8064  lr 1.00e-02  5260 img/s
+06:23:42 | INFO | seed=2 cnn       test_acc=0.8165 macro_f1=0.8153 best_epoch=13/18 (2.6 min)
+06:23:42 | INFO | 
 | model | test_acc | test_macro_f1 | test_loss | val_acc | best_epoch | epochs_run | train_minutes | images_per_s | params_m | n_seeds |
 |---|---|---|---|---|---|---|---|---|---|---|
-| cnn | 0.8323 ± 0.0225 | 0.8314 ± 0.0232 | 0.5094 ± 0.0597 | 0.8409 ± 0.0252 | 18.7 ± 6.7 | 23.3 ± 6.1 | 3.3 ± 0.9 | 5230.5 ± 47.8 | 1.1 ± 0.0 | 3 |
-06:49:55 | INFO | Figures in /kaggle/working/outputs/abl_no_sched/figures
-06:49:55 | INFO | Done. Results in /kaggle/working/outputs/abl_no_sched/results.md
+| cnn | 0.8394 ± 0.0199 | 0.8392 ± 0.0208 | 0.5033 ± 0.0553 | 0.8509 ± 0.0220 | 21.3 ± 7.6 | 25.3 ± 6.4 | 3.6 ± 0.9 | 5265.7 ± 28.7 | 1.1 ± 0.0 | 3 |
+06:23:43 | INFO | Figures in /kaggle/working/outputs/abl_no_sched/figures
+06:23:43 | INFO | Done. Results in /kaggle/working/outputs/abl_no_sched/results.md

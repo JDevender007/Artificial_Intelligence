@@ -30,6 +30,10 @@ Swap in a project when the role asks for it:
 | deep learning fundamentals, "from scratch" | P2 |
 | NLP classification, calibration, latency | P4 |
 
+All headline metrics, their baselines and their test sets are collected in
+[`ACCURACY.md`](ACCURACY.md), which `scripts/check_accuracy_doc.py` verifies against
+the committed reports.
+
 ## All eleven bullets
 
 The full bullets live in each project's `docs/CAREER.md`:

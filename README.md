@@ -10,7 +10,7 @@ Eleven end-to-end projects, from classical ML to MLOps. Every project follows th
 | # | Project | Topic | Headline result | CI |
 |---|---|---|---|---|
 | 1 | [Credit-risk scoring](01-credit-risk-scoring/) | Tabular ML: leakage checks, Optuna, calibration, SHAP, fairness audit | Test PR-AUC 0.557 ± 0.001 vs 0.496 for a tuned logistic baseline; ECE 0.200 → 0.015 after isotonic calibration | ![p1](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p1-ci.yml/badge.svg) |
-| 2 | [Vision from scratch](02-vision-from-scratch/) | MLP/CNN from scratch in PyTorch, own training loop, vs a ResNet-18 fine-tune | CIFAR-10 test acc: own CNN 0.9055 ± 0.0005 (1.1M params), pretrained ResNet-18 0.9535 ± 0.0011; AMP 2.1× throughput at equal accuracy | ![p2](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p2-ci.yml/badge.svg) |
+| 2 | [Vision from scratch](02-vision-from-scratch/) | MLP/CNN from scratch in PyTorch, own training loop, vs a ResNet-18 fine-tune | CIFAR-10 test acc: own CNN 0.9068 ± 0.0013 (1.1M params), pretrained ResNet-18 0.9613 ± 0.0017; AMP 2.2× throughput at equal accuracy | ![p2](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p2-ci.yml/badge.svg) |
 | 3 | [PPE safety vision](03-ppe-safety-vision/) | YOLO26 scratch vs pretrained + ablations, per-person compliance rule, ByteTrack vs BoT-SORT with own CLEAR-MOT | pretrained YOLO26n: test mAP50-95 0.529 ± 0.003 vs 0.227 from scratch (3 seeds), 4.0 ms/img on T4; compliance agreement 0.696 | ![p3](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p3-ci.yml/badge.svg) |
 | 4 | [Banking77 intent routing](04-intent-routing/) | TF-IDF + LR vs DistilBERT, macro-F1 / ECE / latency, error analysis by class and length, model card | DistilBERT 0.921 ± 0.006 vs TF-IDF 0.913 macro-F1 (bootstrap CI includes 0), ECE 0.023 vs 0.063; 29 vs 9 ms/request on the same CPU | ![p4](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p4-ci.yml/badge.svg) |
 | 5 | [Household load forecasting](05-load-forecasting/) | naive / ETS / SARIMA / LSTM / Transformer under a 329-day walk-forward backtest, day-level bootstrap, residual anomaly detection | 24-h MAE: Transformer 0.437 ± 0.000, LSTM 0.438 ± 0.003, SARIMA 0.446 vs seasonal naive 0.554 kW; forecast residuals catch 85–95% of injected events vs 53% for a raw z-score | ![p5](https://github.com/JDevender007/Artificial_Intelligence/actions/workflows/p5-ci.yml/badge.svg) |
@@ -25,6 +25,9 @@ Eleven end-to-end projects, from classical ML to MLOps. Every project follows th
 
 - [docs/RESUME.md](docs/RESUME.md): a one-page resume section (six recommended bullets plus swaps by role) and links to all eleven bullets.
 - [docs/PITCH.md](docs/PITCH.md): a timed 3-minute walkthrough of the portfolio.
+- [docs/ACCURACY.md](docs/ACCURACY.md): every project's primary metric, its simple baseline and its
+  test set on one page, with the numbers checked against the committed reports by
+  `scripts/check_accuracy_doc.py`.
 
 Each project also has its own `docs/` with a resume bullet, a 60-second demo script and interview answers.
 

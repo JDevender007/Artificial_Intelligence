@@ -17,21 +17,21 @@ scores.
 Runs write to `outputs/v2` so the committed `reports/` are never overwritten
 while an attempt is unevaluated.
 
-**Eight projects were given a lever; two won.** 07 got twice the training data
-(F1 0.719 → 0.735) and 09 got a wider LoRA (KID ×1000 19.9 → 18.1, at a
-measurable cost in memorisation). The other six were reverted — four of them
-because the new number was *worse* (01, 03, 06, 11), two because it was
-indistinguishable from noise (04, 08). 05 and 10 were re-run unchanged as
-reproducibility checks, and 02's only "attempt" was a truncated download, not a
-model change. The four deterministic baselines that could be re-executed
-bit-for-bit did reproduce bit-for-bit, which is what makes the negatives
-trustworthy rather than inconclusive.
+**Nine projects were given a lever; three won.** 02 moved its ResNet to 224 px
+(0.9535 → 0.9613), 07 got twice the training data (F1 0.719 → 0.735) and 09 got a
+wider LoRA (KID ×1000 19.9 → 18.1, at a measurable cost in memorisation). The
+other six were reverted — four of them because the new number was *worse*
+(01, 03, 06, 11), two because it was indistinguishable from noise (04, 08). 05 and
+10 were re-run unchanged as reproducibility checks. The four deterministic
+baselines that could be re-executed bit-for-bit did reproduce bit-for-bit, which
+is what makes the negatives trustworthy rather than inconclusive.
 
 ## Verdicts
 
 | project | change | metric | committed | attempt | verdict |
 |---|---|---|---|---|---|
 | 01 credit-risk-scoring | Optuna `n_trials` 50 → 120 for all three tuned models | PR-AUC | **0.5628 ± 0.0018** lightgbm_tuned | 0.5613 ± 0.0002 | no change; CV rose, test fell — reverted |
+| 02 vision-from-scratch | ResNet-18 128 → 224 px, batch 64; label smoothing 0.1 on the CNN | CIFAR-10 accuracy | 0.9535 ± 0.0011 ResNet-18 | **0.9613 ± 0.0017** | **kept, +0.0078 ≈ 4.6σ**; the CNN row is a tie |
 | 03 ppe-safety-vision | yolo26s 50 → 80 epochs | mAP50-95 | **0.595 ± 0.001** | 0.591 ± 0.003 | reverted, worse by 0.004 |
 | 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
@@ -76,20 +76,43 @@ logistic configuration, which confirms the data, the split and the CV folds are
 unchanged. Only the tree models moved, and only because their search spaces have
 room to be over-searched.
 
-### 02 — the first attempt did produce results; the download was truncated
+### 02 — the download was truncated, and that hid a win for a day
 
-Worth recording because the diagnosis was wrong at first. The run came back
-`KernelWorkerStatus.COMPLETE` and the first `kaggle kernels output` returned
-6 MB containing only the `git clone`, which looked like a silent notebook
-failure. A second, complete download was 462 MB and contained a real
-`outputs/abl_no_aug/results.md` with three seeds of CNN accuracy — so the run
-had worked.
+Two things happened here, and the first one hid the second.
 
-What actually happened is that the notebook left `/kaggle/working/data`
-(the CIFAR-10 and MNIST archives, ~340 MB) and every `.pt` checkpoint in place,
-and only the last-written result folders came back. Fixes, both in the notebook:
-every command now tees to `/kaggle/working/logs/`, and the final cell deletes
-`data/` and `checkpoints/` before zipping so the captured output is results only.
+The run came back `KernelWorkerStatus.COMPLETE`, but the first `kaggle kernels
+output` returned 6 MB containing only the `git clone`, which looked like a silent
+notebook failure. It wasn't: the notebook left `/kaggle/working/data` (the CIFAR-10
+and MNIST archives, ~340 MB) and every `.pt` checkpoint in place, so only the
+last-written result folders came back. Fixes, both in the notebook: every command
+now tees to `/kaggle/working/logs/`, and the final cell deletes `data/` and
+`checkpoints/` before zipping.
+
+Because the output was truncated, this project was recorded as having no attempt.
+That was wrong in a way worth naming: the config change *was* committed
+(`configs/cifar10.yaml`: ResNet-18 at 224 px instead of 128, batch 64,
+label smoothing 0.1 on the CNN) while `reports/` still described the 128 px run.
+For a day, the committed config did not produce the committed table.
+
+A complete re-download (979 files, 660 MB) carried the whole run, dated
+2026-12-11 04:53–06:03 UTC, and its `run.log` config line matches the committed
+YAML field for field. Same test set, same seeds:
+
+| model | committed (128 px) | attempt (224 px) | change |
+|---|---|---|---|
+| ResNet-18 | 0.9535 ± 0.0011 | **0.9613 ± 0.0017** | +0.0078, ≈ 4.6σ |
+| CNN, label smoothing 0.1 | 0.9055 ± 0.0005 | 0.9068 ± 0.0013 | +0.0013, ≈ 1σ — tie |
+| MNIST CNN / MLP / linear | 0.9964 / 0.9883 / 0.8502 | 0.9963 / 0.9883 / 0.8502 | unchanged |
+
+The linear and MLP rows are identical between runs, while both conv models moved.
+That is what `cudnn.benchmark` nondeterminism plus the two conv-side config changes
+predict, and it is the check that the two downloads really are the two configs and
+not one run mislabelled as another.
+
+Verdict: the ResNet keeps 224 px and `reports/` was replaced with the run the
+config actually produces; label smoothing is recorded as a tie on the CNN. The
+cost is time — 6.7 minutes per seed against 2.9 at 128 px — so the +0.008 buys
+accuracy with wall clock on a T4.
 
 ### 03 — 80 epochs on a 200-image test set is not a bigger model, it is a longer roll of the dice
 
