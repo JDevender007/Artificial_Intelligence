@@ -17,14 +17,15 @@ scores.
 Runs write to `outputs/v2` so the committed `reports/` are never overwritten
 while an attempt is unevaluated.
 
-**Nine projects were given a lever; two won.** 07 got twice the training data
+**Eight projects were given a lever; two won.** 07 got twice the training data
 (F1 0.719 → 0.735) and 09 got a wider LoRA (KID ×1000 19.9 → 18.1, at a
-measurable cost in memorisation). The other seven were reverted — four of them
-because the new number was *worse*, three because it was indistinguishable from
-noise. 05 and 10 were re-run unchanged as reproducibility checks. The four
-deterministic baselines that could be re-executed bit-for-bit did reproduce
-bit-for-bit, which is what makes the negatives trustworthy rather than
-inconclusive.
+measurable cost in memorisation). The other six were reverted — four of them
+because the new number was *worse* (01, 03, 06, 11), two because it was
+indistinguishable from noise (04, 08). 05 and 10 were re-run unchanged as
+reproducibility checks, and 02's only "attempt" was a truncated download, not a
+model change. The four deterministic baselines that could be re-executed
+bit-for-bit did reproduce bit-for-bit, which is what makes the negatives
+trustworthy rather than inconclusive.
 
 ## Verdicts
 
@@ -75,6 +76,21 @@ logistic configuration, which confirms the data, the split and the CV folds are
 unchanged. Only the tree models moved, and only because their search spaces have
 room to be over-searched.
 
+### 02 — the first attempt did produce results; the download was truncated
+
+Worth recording because the diagnosis was wrong at first. The run came back
+`KernelWorkerStatus.COMPLETE` and the first `kaggle kernels output` returned
+6 MB containing only the `git clone`, which looked like a silent notebook
+failure. A second, complete download was 462 MB and contained a real
+`outputs/abl_no_aug/results.md` with three seeds of CNN accuracy — so the run
+had worked.
+
+What actually happened is that the notebook left `/kaggle/working/data`
+(the CIFAR-10 and MNIST archives, ~340 MB) and every `.pt` checkpoint in place,
+and only the last-written result folders came back. Fixes, both in the notebook:
+every command now tees to `/kaggle/working/logs/`, and the final cell deletes
+`data/` and `checkpoints/` before zipping so the captured output is results only.
+
 ### 03 — 80 epochs on a 200-image test set is not a bigger model, it is a longer roll of the dice
 
 yolo26s is the strongest variant (mAP50-95 0.595 vs 0.529 for the small model),
@@ -116,21 +132,6 @@ has been pushed further past the point where its confidence was honest.
 Reverted to 5 epochs, so the config matches the published table again. The
 `tfidf_lr` baseline reproduced exactly (`0.9123376623376623` in both runs), which
 is the control proving the split and the tokeniser are unchanged.
-
-### 02 — the first attempt did produce results; the download was truncated
-
-Worth recording because the diagnosis was wrong at first. The run came back
-`KernelWorkerStatus.COMPLETE` and the first `kaggle kernels output` returned
-6 MB containing only the `git clone`, which looked like a silent notebook
-failure. A second, complete download was 462 MB and contained a real
-`outputs/abl_no_aug/results.md` with three seeds of CNN accuracy — so the run
-had worked.
-
-What actually happened is that the notebook left `/kaggle/working/data`
-(the CIFAR-10 and MNIST archives, ~340 MB) and every `.pt` checkpoint in place,
-and only the last-written result folders came back. Fixes, both in the notebook:
-every command now tees to `/kaggle/working/logs/`, and the final cell deletes
-`data/` and `checkpoints/` before zipping so the captured output is results only.
 
 ### 05 — reproduced exactly where it can be, and no lever was worth pulling
 
@@ -187,7 +188,7 @@ tower, improved on both recall@10 (0.025 → 0.028) and recall@20 (0.045 → 0.0
 So the capacity was not wasted everywhere — it was wasted where the model was
 already saturating. Reverted to dim 64 / emb 32 / 256 negatives.
 
-### 07 — the one clean win: twice the reader data, +0.016 F1
+### 07 — the clean win: twice the reader data, +0.016 F1
 
 The fine-tune saw 3,000 SQuAD questions for a single epoch, which was the
 plausible binding constraint on 0.719 F1. Doubling it to 6,000 is the most
