@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from textclf.baselines import fit_majority, fit_tfidf_lr
-from textclf.bert import linear_warmup_lambda
+from textclf.bert import class_weights, linear_warmup_lambda
 from textclf.config import load_config
 from textclf.experiment import run_experiment
 from textclf.latency import measure
@@ -33,6 +33,15 @@ def test_tfidf_learns_templates(splits) -> None:
 def test_warmup_schedule() -> None:
     f = linear_warmup_lambda(total_steps=10, warmup_steps=2)
     assert [round(f(s), 3) for s in (0, 1, 2, 6, 10)] == [0.5, 1.0, 1.0, 0.5, 0.0]
+
+
+def test_class_weights_are_inverse_frequency() -> None:
+    y = np.array([0, 0, 0, 0, 1, 1, 2])
+    w = class_weights(y, 4)
+    assert w[3] == 0.0  # absent from training: it cannot be learned from this split either way
+    assert w[0] < w[1] < w[2]  # rarer class, larger weight
+    assert w[2] / w[1] == pytest.approx(2.0)  # half the rows, twice the weight
+    assert w[:3].mean() == pytest.approx(1.0)  # normalised, so the loss scale (and lr) is unchanged
 
 
 def test_latency_measure_counts() -> None:

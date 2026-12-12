@@ -9,10 +9,14 @@ from textclf.config import load_config
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["banking77.yaml", "smoke.yaml"])
-def test_shipped_configs_load(name: str) -> None:
+@pytest.mark.parametrize(("name", "models"), [
+    ("banking77.yaml", ["majority", "tfidf_lr", "distilbert", "distilbert_cw"]),
+    ("smoke.yaml", ["majority", "tfidf_lr", "distilbert"]),
+])
+def test_shipped_configs_load(name: str, models: list[str]) -> None:
     cfg = load_config(ROOT / "configs" / name)
-    assert cfg.models[-1] == "distilbert"
+    assert cfg.models == models
+    assert "distilbert" in cfg.models  # the unweighted recipe is always measured
 
 
 def test_overrides_are_yaml_parsed() -> None:

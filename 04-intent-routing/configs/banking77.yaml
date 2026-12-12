@@ -1,9 +1,13 @@
 # Full run: majority + TF-IDF/LR + DistilBERT, 3 seeds each (DistilBERT needs a GPU; Kaggle T4).
 #   python scripts/run_experiment.py --config configs/banking77.yaml
+# distilbert_cw is the macro-F1 lever, fixed before its numbers were read: the same DistilBERT recipe with the loss
+# weighted by inverse class frequency, because macro-F1 counts the 20 rarest intents as much as the largest one.
+# Adopted only if its 3-seed test macro-F1 beats distilbert's AND the row-level paired bootstrap of
+# (distilbert_cw - distilbert) excludes 0; otherwise 0.921 +- 0.006 stays and the attempt is archived as a negative.
 name: banking77
 output_dir: outputs/banking77
 seeds: [0, 1, 2]
-models: [majority, tfidf_lr, distilbert]
+models: [majority, tfidf_lr, distilbert, distilbert_cw]
 n_bootstrap: 1000
 data:
   val_fraction: 0.1

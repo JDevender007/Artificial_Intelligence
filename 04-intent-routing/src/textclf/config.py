@@ -9,7 +9,7 @@ from typing import Any
 import yaml
 
 BASE_URL = "https://raw.githubusercontent.com/PolyAI-LDN/task-specific-datasets/master/banking_data"
-MODELS = ("majority", "tfidf_lr", "distilbert")
+MODELS = ("majority", "tfidf_lr", "distilbert", "distilbert_cw")
 
 
 @dataclass

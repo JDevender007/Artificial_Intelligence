@@ -25,6 +25,23 @@ def linear_warmup_lambda(total_steps: int, warmup_steps: int):
     return f
 
 
+def class_weights(train_y: np.ndarray, n_labels: int) -> np.ndarray:
+    """Inverse-frequency weights, normalised to mean 1 over the classes present in training.
+
+    A class seen ``n_c`` times is weighted by ``1/n_c`` divided by the mean of ``1/n_c`` across the present
+    classes, so every class contributes the same total weight to the loss while the overall loss scale (and
+    therefore the effective learning rate) stays where it was. That is the loss that matches a macro-averaged
+    metric: with plain cross-entropy the 20 rarest of Banking77's 77 intents together contribute about as much
+    as the largest one, while macro-F1 still counts them equally. Classes absent from training get 0.
+    """
+    counts = np.bincount(train_y, minlength=n_labels).astype(np.float64)
+    present = counts > 0
+    w = np.zeros(n_labels, dtype=np.float64)
+    inv = 1.0 / counts[present]
+    w[present] = inv / inv.mean()
+    return w
+
+
 class BertPredictor:
     def __init__(self, model, tokenizer, cfg: BertConfig, device: str) -> None:
         self.model, self.tokenizer, self.cfg, self.device = model, tokenizer, cfg, device
@@ -56,9 +73,14 @@ class BertPredictor:
 
 
 def fit_bert(cfg: BertConfig, train_texts: list[str], train_y: np.ndarray, val_texts: list[str],
-             val_y: np.ndarray, labels: list[str], seed: int) -> tuple[BertPredictor, dict]:
+             val_y: np.ndarray, labels: list[str], seed: int, class_weight: str = "none") -> tuple[BertPredictor, dict]:
+    """Fine-tune DistilBERT. ``class_weight="inverse"`` weights the loss by inverse class frequency (see
+    ``class_weights``); the default reproduces the unweighted recipe exactly."""
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    if class_weight not in ("none", "inverse"):
+        raise ValueError(f"class_weight must be 'none' or 'inverse', got {class_weight!r}")
 
     set_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -80,6 +102,9 @@ def fit_bert(cfg: BertConfig, train_texts: list[str], train_y: np.ndarray, val_t
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     gen = torch.Generator().manual_seed(seed)
     y_t = torch.as_tensor(train_y)
+    w_t = None
+    if class_weight == "inverse":
+        w_t = torch.as_tensor(class_weights(train_y, len(labels)), dtype=torch.float32, device=device)
 
     best_f1, best_state, best_epoch, bad, history = -1.0, None, 0, 0, []
     t0 = time.perf_counter()
@@ -92,7 +117,11 @@ def fit_bert(cfg: BertConfig, train_texts: list[str], train_y: np.ndarray, val_t
             enc = tok([train_texts[j] for j in idx], padding=True, truncation=True, max_length=cfg.max_length,
                       return_tensors="pt").to(device)
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=use_amp):
-                loss = model(**enc, labels=y_t[idx].to(device)).loss
+                out = model(**enc, labels=y_t[idx].to(device))
+            if w_t is None:
+                loss = out.loss  # unweighted path keeps the model's own loss, unchanged
+            else:
+                loss = torch.nn.functional.cross_entropy(out.logits.float(), y_t[idx].to(device), weight=w_t)
             opt.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
@@ -115,4 +144,5 @@ def fit_bert(cfg: BertConfig, train_texts: list[str], train_y: np.ndarray, val_t
     model.load_state_dict(best_state)
     n_params = sum(p.numel() for p in model.parameters())
     return pred, {"best_epoch": best_epoch, "val_macro_f1": best_f1, "history": history,
-                  "fit_s": time.perf_counter() - t0, "params_m": n_params / 1e6, "device": device}
+                  "fit_s": time.perf_counter() - t0, "params_m": n_params / 1e6, "device": device,
+                  "class_weight": class_weight}

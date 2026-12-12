@@ -41,7 +41,8 @@ def _fit(name: str, cfg: ExperimentConfig, s: Splits, seed: int):
         return r.model, r.info
     from .bert import fit_bert  # lazy: torch + transformers
 
-    return fit_bert(cfg.bert, tr_x, tr_y, va_x, va_y, s.labels, seed)
+    return fit_bert(cfg.bert, tr_x, tr_y, va_x, va_y, s.labels, seed,
+                    class_weight="inverse" if name == "distilbert_cw" else "none")
 
 
 def _latency(name: str, predictor, cfg: ExperimentConfig, texts: list[str]) -> list[dict]:
@@ -61,7 +62,7 @@ def _latency(name: str, predictor, cfg: ExperimentConfig, texts: list[str]) -> l
                         dev)
             rows.append({"model": name, "cpu_count": os.cpu_count(), **r})
             log.info("latency %s %s bs=%d: %.2f ms/text", name, dev, bs, r["ms_per_text"])
-    if name == "distilbert":
+    if name.startswith("distilbert"):
         predictor.to("cuda" if any(r["device"].startswith("cuda") for r in rows) else "cpu")
     return rows
 
@@ -160,7 +161,7 @@ def error_analysis(s: Splits, preds: dict[str, np.ndarray], cfg: ExperimentConfi
                    n_examples: int = 15) -> dict:
     """Compare the main model (distilbert if present, else the last one) with the TF-IDF baseline."""
     y, labels, k = s.test.label.to_numpy(), s.labels, len(s.labels)
-    models = [m for m in ("tfidf_lr", "distilbert") if m in preds] or list(preds)
+    models = [m for m in ("tfidf_lr", "distilbert", "distilbert_cw") if m in preds] or list(preds)
     main, base = models[-1], models[0]
     wc = word_count(s.test.text)
     hard = {m: preds[m].argmax(1) for m in models}
@@ -181,6 +182,10 @@ def error_analysis(s: Splits, preds: dict[str, np.ndarray], cfg: ExperimentConfi
         ea["agreement"] = {"both_right": int((a & b).sum()), "only_baseline_right": int((a & ~b).sum()),
                            "only_main_right": int((~a & b).sum()), "both_wrong": int((~a & ~b).sum())}
         ea["bootstrap"] = paired_bootstrap(y, hard[base], hard[main], k, cfg.n_bootstrap, seed)
+    if {"distilbert", "distilbert_cw"} <= set(models):
+        # the lever's own comparison: same model, same data, only the loss weighting differs
+        ea["variant_bootstrap"] = paired_bootstrap(y, hard["distilbert"], hard["distilbert_cw"], k,
+                                                   cfg.n_bootstrap, seed)
     wrong = np.flatnonzero(hard[main] != y)
     pick = np.random.default_rng(seed).choice(wrong, size=min(n_examples, len(wrong)), replace=False)
     ea["examples"] = [{"text": s.test.text[i], "true": labels[y[i]], "predicted": labels[hard[main][i]],
@@ -199,6 +204,11 @@ def error_markdown(ea: dict) -> str:
         g = ea["agreement"]
         L += ["| both right | only baseline right | only main right | both wrong |", "|---|---|---|---|",
               f"| {g['both_right']} | {g['only_baseline_right']} | {g['only_main_right']} | {g['both_wrong']} |", ""]
+    if "variant_bootstrap" in ea:
+        v = ea["variant_bootstrap"]
+        L += [f"**Paired bootstrap** (macro-F1 `distilbert_cw` − `distilbert`, same data and seeds, only the loss "
+              f"weighting differs): {v['diff']:+.4f}, 95% CI [{v['ci_low']:+.4f}, {v['ci_high']:+.4f}], share of "
+              f"resamples with no gain {v['p_b_not_better']:.3f}.", ""]
     L += [f"### 15 weakest intents for `{main}`", "", "| intent | support | " + " | ".join(f"{m} F1" for m in models)
           + " |", "|---|---|" + "---|" * len(models)]
     for r in ea["worst_classes"]:
