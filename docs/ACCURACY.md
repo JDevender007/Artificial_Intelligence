@@ -104,10 +104,11 @@ P09's gain came with a cost that belongs next to it: `mem_frac_ge_095` rose from
 A fourth row changed **after** the sweep, for a different reason: **06**'s
 capacity lever had been reverted, but a later lever — a popularity prior whose
 weight is chosen on the validation period — won on the test split. Its headline
-is now `two_tower_pp` at recall@10 0.062 ± 0.004 rather than the plain tower at
-0.053 ± 0.004, and the whole P06 report was regenerated in a single Kaggle run
-because a local re-run did not reproduce the committed torch rows. Both levers,
-and the rows they replaced, are recorded in `ACCURACY_SWEEP.md` §06.
+is now `two_tower_pp` at recall@10 0.062 ± 0.004 rather than the plain tower
+(0.053 ± 0.004 as the headline it replaces, 0.053 ± 0.002 in the regenerated
+run), and the whole P06 report was regenerated in a single Kaggle run because a
+local re-run did not reproduce the committed torch rows. Both levers, and the
+rows they replaced, are recorded in `ACCURACY_SWEEP.md` §06.
 
 ## Verification
 
