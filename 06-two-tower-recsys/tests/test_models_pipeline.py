@@ -136,3 +136,61 @@ def test_service_endpoints(smoke_run):
     assert r.status_code == 200 and len(r.json()["items"]) == 4
     assert not set(liked) & {it["movie_id"] for it in r.json()["items"]}
     assert client.post("/recommend/cold", json={"gender": "F", "age": 26, "occupation": 3}).status_code == 422
+
+
+def test_service_applies_the_exported_prior(smoke_run):
+    """A prior.json written by the experiment reranks the candidates; without it nothing changes."""
+    import shutil
+
+    from movierec.service import Recommender
+
+    src, dst = smoke_run / "serve", smoke_run / "serve_pp"
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst)
+    meta = json.loads((dst / "meta.json").read_text(encoding="utf-8"))
+    plain = Recommender(dst)
+    assert plain.prior_alpha == 0.0 and plain.log_prior is None
+    user = int(meta["user_raw"][0])
+    u = plain.user_of[user]
+    vec = plain.user_vecs[u]
+    pool = plain.index.recommend(vec, 50, plain.seen.get(u, set()))
+    target = pool[4][0]  # fifth best on the plain dot product, so only the prior can lift it
+    plain_top = plain.for_user(user, 3)[0].movie_id
+    logp = np.zeros(len(meta["item_raw"]), dtype=np.float32)
+    logp[target] = 1.0  # alpha 10 x 1.0 dominates a dot product in [-1, 1]
+    (dst / "prior.json").write_text(json.dumps({"alpha": 10.0, "log_prior_test": logp.tolist()}), encoding="utf-8")
+    rec = Recommender(dst)
+    assert rec.prior_alpha == 10.0
+    assert rec.for_user(user, 3)[0].movie_id == int(meta["item_raw"][target])
+    (dst / "prior.json").unlink()
+    assert Recommender(dst).for_user(user, 3)[0].movie_id == plain_top
+
+
+def test_service_rejects_a_mismatched_prior(smoke_run):
+    import shutil
+
+    from movierec.service import Recommender
+
+    dst = smoke_run / "serve_bad_prior"
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(smoke_run / "serve", dst)
+    (dst / "prior.json").write_text(json.dumps({"alpha": 1.0, "log_prior_test": [0.0, 1.0]}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        Recommender(dst)
+
+
+def test_export_serving_writes_the_prior_only_when_used(ds, smoke_cfg, tmp_path):
+    from movierec.config import tower_variant
+    from movierec.experiment import export_serving
+
+    torch.manual_seed(0)
+    rec = TwoTowerRecommender(ds, smoke_cfg.tower, smoke_cfg.train, torch.device("cpu"))
+    export_serving(rec, ds, tmp_path / "plain")
+    assert not (tmp_path / "plain" / "prior.json").exists()  # alpha 0.0 -> the plain model, no prior
+    rec.cfg = tower_variant(smoke_cfg.tower, "two_tower_pp")
+    rec.prior_alpha = 0.05
+    export_serving(rec, ds, tmp_path / "pp")
+    prior = json.loads((tmp_path / "pp" / "prior.json").read_text(encoding="utf-8"))
+    assert prior["alpha"] == 0.05 and len(prior["log_prior_test"]) == ds.n_items

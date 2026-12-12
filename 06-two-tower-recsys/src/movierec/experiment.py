@@ -113,6 +113,10 @@ def export_serving(model: TwoTowerRecommender, ds: Dataset, d: Path) -> None:
     np.save(d / "item_vecs.npy", model.item_vectors().cpu().numpy())
     users = np.arange(ds.n_users)
     np.save(d / "user_vecs.npy", model.user_vectors(users, "test").cpu().numpy())
+    if model.prior_alpha:
+        # the service can only reproduce the reported ranking if it has the same prior the run used
+        write_json({"alpha": model.prior_alpha, "log_prior_test": model.log_prior("test").cpu().tolist()},
+                   d / "prior.json")
     seen = ds.part("train", "val")
     meta = {
         "item_raw": ds.item_raw.tolist(), "titles": ds.titles, "genres": ds.genres,
