@@ -43,6 +43,61 @@ def test_features_change_cold_user_embedding():
     assert not torch.allclose(v[0], v[1])
 
 
+def test_shared_history_is_a_mean_of_item_tower_vectors(ds, smoke_cfg):
+    """One encoder for both sides: the history vector is the mean of the item tower's *unit* vectors."""
+    from movierec.config import tower_variant
+
+    torch.manual_seed(0)
+    cfg = tower_variant(smoke_cfg.tower, "two_tower_shared")
+    assert cfg.shared_hist and cfg.use_features
+    rec = TwoTowerRecommender(ds, cfg, smoke_cfg.train, torch.device("cpu"))
+    assert not hasattr(rec.model, "hist")  # no separate history id table
+    hist = torch.tensor([[3, -1, -1], [3, 4, -1]])
+    v = rec.model.history_vec(hist)
+    assert v.shape == (2, cfg.dim)
+    with torch.no_grad():
+        a = rec.model.item_vec(torch.tensor([3]), torch.tensor([3]))[0]
+        b = rec.model.item_vec(torch.tensor([4]), torch.tensor([4]))[0]
+    assert torch.allclose(v[0], a, atol=1e-6)  # padding is masked out, not averaged in
+    assert torch.allclose(v[1], (a + b) / 2, atol=1e-5)
+    empty = rec.model.history_vec(torch.full((1, 3), -1, dtype=torch.long))
+    assert torch.allclose(empty, torch.zeros(1, cfg.dim))  # no history -> no invented item
+
+
+def test_prior_counts_only_use_the_visible_splits(ds, smoke_cfg):
+    torch.manual_seed(0)
+    rec = TwoTowerRecommender(ds, smoke_cfg.tower, smoke_cfg.train, torch.device("cpu"))
+    train = np.log1p(ds.item_counts("train"))
+    upto_val = np.log1p(ds.item_counts("train", "val"))
+    assert np.allclose(rec.log_prior("val").cpu().numpy(), train)
+    assert np.allclose(rec.log_prior("test").cpu().numpy(), upto_val)
+    users = np.array([0, 1])
+    plain = rec.score_fn("test")(users)
+    rec.prior_alpha = 1e6  # a dominating prior must collapse the ranking to the popular item
+    assert np.array_equal(rec.score_fn("test")(users).argmax(1), np.full(2, int(upto_val.argmax())))
+    rec.prior_alpha = 0.0
+    assert np.allclose(rec.score_fn("test")(users), plain)  # 0.0 is exactly the plain model
+
+
+def test_prior_selection_reads_validation_only_and_breaks_ties_at_zero(ds, smoke_cfg):
+    from movierec.config import tower_variant
+    from movierec.experiment import select_prior
+
+    torch.manual_seed(0)
+    cfg = tower_variant(smoke_cfg.tower, "two_tower_pp")
+    rec = TwoTowerRecommender(ds, cfg, smoke_cfg.train, torch.device("cpu"))
+    cutoffs: list[str] = []
+    orig = rec.score_fn
+    rec.score_fn = lambda cutoff: (cutoffs.append(cutoff), orig(cutoff))[1]
+    info = select_prior(rec, ds.targets("val"), ds.seen_matrix("train"), cfg.pop_prior_grid)
+    assert set(cutoffs) == {"val"}  # never scores the test period during selection
+    assert info["prior_alpha"] in cfg.pop_prior_grid
+    vals = [info["prior_grid_val"][f"{a:g}"] for a in cfg.pop_prior_grid]
+    assert info["prior_val_recall@10"] == pytest.approx(max(vals))
+    if len(set(vals)) == 1:  # an untrained model ties: the smallest weight must win
+        assert info["prior_alpha"] == 0.0 and rec.prior_alpha == 0.0
+
+
 def test_smoke_experiment_writes_reports_and_resumes(smoke_run, smoke_cfg):
     out = smoke_run
     rows = read_jsonl(out / "results.jsonl")

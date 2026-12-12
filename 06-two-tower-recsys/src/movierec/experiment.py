@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import scipy.sparse as sp
 import torch
 
 from .config import ExperimentConfig, tower_variant
@@ -52,6 +53,25 @@ def _md_table(df: pd.DataFrame, digits: int = 3) -> str:
     return "\n".join(lines)
 
 
+def select_prior(model: TwoTowerRecommender, targets: dict[int, np.ndarray], seen: sp.csr_matrix,
+                 grid: list[float]) -> dict[str, Any]:
+    """Pick the popularity-prior weight on the validation period only, then freeze it for the test run.
+
+    One parameter chosen on 1,103 validation users is a small search; choosing it on test is exactly the
+    selection the sweep rule forbids, so this never looks at the test split.
+    """
+    vals = []
+    for alpha in grid:
+        model.prior_alpha = float(alpha)
+        vals.append(float(evaluate(model.score_fn("val"), targets, seen, [10]).recall[10].mean()))
+    best = max(range(len(grid)), key=lambda j: (vals[j], -float(grid[j])))  # ties go to the smaller weight
+    model.prior_alpha = float(grid[best])
+    log.info("prior: alpha %.3f on val (recall@10 %.4f) | %s", grid[best], vals[best],
+             ", ".join(f"{a:g}:{v:.4f}" for a, v in zip(grid, vals, strict=True)))
+    return {"prior_alpha": float(grid[best]), "prior_val_recall@10": vals[best],
+            "prior_grid_val": {f"{a:g}": v for a, v in zip(grid, vals, strict=True)}}
+
+
 def run_one(name: str, seed: int, ds: Dataset, cfg: ExperimentConfig, device: torch.device,
             ctx: dict[str, Any], out: Path) -> dict[str, Any]:
     set_seed(seed)
@@ -63,6 +83,8 @@ def run_one(name: str, seed: int, ds: Dataset, cfg: ExperimentConfig, device: to
             return float(evaluate(score_fn, ctx["val_targets"], ctx["val_seen"], [k]).recall[k].mean())
         info = model.fit(val_metric)
         write_json(info["history"], out / "history" / f"{name}_s{seed}.json")
+        if isinstance(model, TwoTowerRecommender) and model.cfg.pop_prior_grid:
+            info |= select_prior(model, ctx["val_targets"], ctx["val_seen"], model.cfg.pop_prior_grid)
     res: EvalResult = evaluate(model.score_fn("test"), ctx["test_targets"], ctx["test_seen"], cfg.eval.ks,
                                cold_items=ctx["cold_items"])
     row = {"model": name, "seed": seed, **summarize(res, cfg.eval.ks, ds.n_items, ctx["head"])}
@@ -70,6 +92,10 @@ def run_one(name: str, seed: int, ds: Dataset, cfg: ExperimentConfig, device: to
         hits, total = res.hits_cold_items[kk]
         row[f"cold_item_recall@{kk}"] = hits / total if total else float("nan")
     row.update({x: info[x] for x in ("best_epoch", "epochs_run", "train_seconds", "best_val")})
+    if "prior_alpha" in info:
+        row["prior_alpha"] = info["prior_alpha"]
+        row["prior_val_recall@10"] = info["prior_val_recall@10"]
+        row["prior_grid_val"] = info["prior_grid_val"]  # the whole validation curve, for auditability
     for seg, mask in activity_segments(ds, res.users).items():
         append_jsonl({"model": name, "seed": seed, "segment": seg,
                       **summarize(res, [k], ds.n_items, ctx["head"], mask)}, out / "segments.jsonl")
@@ -130,6 +156,8 @@ def write_reports(cfg: ExperimentConfig, ds: Dataset, ctx: dict[str, Any], out: 
             per[m] = np.mean(arrs, axis=0)
     pairs = [("two_tower", b) for b in ("popularity", "bpr_mf", "two_tower_nofeat", "two_tower_nologq",
                                         "two_tower_inbatch")] + [("bpr_mf", "popularity")]
+    for variant in ("two_tower_shared", "two_tower_pp"):
+        pairs += [(variant, b) for b in ("popularity", "bpr_mf", "two_tower")]
     bl = [f"# Paired bootstrap over users: recall@{k} difference (A - B), {cfg.eval.n_bootstrap} resamples\n",
           "| A | B | diff | 95% CI | share of resamples <= 0 |", "|---|---|---|---|---|"]
     for a, b in pairs:

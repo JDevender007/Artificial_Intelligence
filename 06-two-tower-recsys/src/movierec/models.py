@@ -151,6 +151,9 @@ class TwoTower(nn.Module):
 
     Index ``n_users`` / ``n_items`` of the id tables means "unknown": ids are dropped to it during training
     (``id_dropout``) and cold users/items always use it, so they are embedded from their features alone.
+
+    ``shared_hist`` replaces the separate history table with a mean of the *item tower's* vectors, so one
+    item encoder serves both the history and the ranking side and gradients from the user tower reach it.
     """
 
     def __init__(self, n_users: int, n_items: int, cfg: TowerConfig, item_genres: np.ndarray,
@@ -159,9 +162,13 @@ class TwoTower(nn.Module):
         self.n_users, self.n_items, self.cfg = n_users, n_items, cfg
         e = cfg.emb
         self.user_id = nn.Embedding(n_users + 1, e)
-        self.hist = nn.EmbeddingBag(n_items + 1, e, mode="mean", padding_idx=n_items)
         self.item_id = nn.Embedding(n_items + 1, e)
-        u_in, i_in = 2 * e, e
+        if cfg.shared_hist:
+            u_in = e + cfg.dim
+        else:
+            self.hist = nn.EmbeddingBag(n_items + 1, e, mode="mean", padding_idx=n_items)
+            u_in = 2 * e
+        i_in = e
         if cfg.use_features:
             self.gender, self.age, self.occ = nn.Embedding(2, e), nn.Embedding(7, e), nn.Embedding(N_OCC, e)
             self.genre = nn.EmbeddingBag(len(GENRES) + 1, e, mode="mean", padding_idx=len(GENRES))
@@ -175,18 +182,40 @@ class TwoTower(nn.Module):
             nn.init.normal_(emb.weight, std=0.05)
 
     def user_vec(self, uid: torch.Tensor, feat: torch.Tensor, hist: torch.Tensor) -> torch.Tensor:
-        h = torch.where(hist < 0, torch.full_like(hist, self.n_items), hist)
-        parts = [self.user_id(uid), self.hist(h)]
+        parts = [self.user_id(uid)]
+        if self.cfg.shared_hist:
+            parts.append(self.history_vec(hist))
+        else:
+            h = torch.where(hist < 0, torch.full_like(hist, self.n_items), hist)
+            parts.append(self.hist(h))
         if self.cfg.use_features:
             parts += [self.gender(feat[:, 0]), self.age(feat[:, 1]), self.occ(feat[:, 2])]
         return F.normalize(self.user_mlp(torch.cat(parts, -1)), dim=-1)
 
     def item_vec(self, iid: torch.Tensor, items: torch.Tensor) -> torch.Tensor:
-        """``iid`` is the id fed to the id table (maybe "unknown"); ``items`` selects the features."""
-        parts = [self.item_id(iid)]
+        """``iid`` is the id fed to the id table (maybe "unknown"); ``items`` selects the features.
+
+        Any leading shape works: the towers are applied to the flattened batch and the result is reshaped
+        back, so the shared-history path can encode a ``(users, history_len)`` block in one call.
+        """
+        lead = iid.shape
+        f_id, f_items = iid.reshape(-1), items.reshape(-1)
+        parts = [self.item_id(f_id)]
         if self.cfg.use_features:
-            parts += [self.genre(self.item_genres[items]), self.year(self.item_year[items])]
-        return F.normalize(self.item_mlp(torch.cat(parts, -1)), dim=-1)
+            parts += [self.genre(self.item_genres[f_items]), self.year(self.item_year[f_items])]
+        out = F.normalize(self.item_mlp(torch.cat(parts, -1)), dim=-1)
+        return out.reshape(*lead, self.cfg.dim)
+
+    def history_vec(self, hist: torch.Tensor) -> torch.Tensor:
+        """Mean of the item tower's vectors over the user's last positives; padding rows are ignored.
+
+        A user with no history gets a zero vector rather than an arbitrary item, and padding is clamped to
+        row 0 only because the buffer lookup needs in-range indices - it is multiplied out straight after.
+        """
+        mask = (hist >= 0).unsqueeze(-1).to(hist.dtype)
+        h = hist.clamp(min=0, max=self.n_items - 1)
+        v = self.item_vec(h, h) * mask
+        return v.sum(1) / mask.sum(1).clamp(min=1.0)
 
 
 def causal_histories(ds: Dataset, length: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -206,7 +235,12 @@ def causal_histories(ds: Dataset, length: int) -> tuple[np.ndarray, np.ndarray, 
 
 
 class TwoTowerRecommender:
-    """Sampled softmax over in-batch positives (optionally logQ-corrected) plus shared uniform negatives."""
+    """Sampled softmax over in-batch positives (optionally logQ-corrected) plus shared uniform negatives.
+
+    ``prior_alpha`` adds ``alpha * log1p(item count)`` to every score at inference. The counts come from the
+    split that is visible at that cutoff (train for "val", train + val for "test"), so the prior never sees
+    the period it is scored on. ``alpha = 0`` is exactly the plain model.
+    """
 
     def __init__(self, ds: Dataset, cfg: TowerConfig, train_cfg: TrainConfig, device: torch.device) -> None:
         self.ds, self.cfg, self.train_cfg, self.device = ds, cfg, train_cfg, device
@@ -214,6 +248,8 @@ class TwoTowerRecommender:
         self.known_u = torch.as_tensor(known_users(ds), device=device)
         self.known_i = torch.as_tensor(known_items(ds), device=device)
         self.user_feat = torch.as_tensor(ds.user_feat, device=device)
+        self.prior_alpha = 0.0
+        self._logpop: dict[str, torch.Tensor] = {}
         counts = ds.item_counts("train").astype(np.float64) + 1.0
         self.log_q = torch.as_tensor(np.log(counts / counts.sum()), dtype=torch.float32, device=device)
         u, i, h = causal_histories(ds, cfg.history_len)
@@ -268,11 +304,22 @@ class TwoTowerRecommender:
         uid = torch.where(self.known_u[u], u, torch.full_like(u, self.ds.n_users))
         return self.model.user_vec(uid, self.user_feat[u], torch.as_tensor(hist, device=self.device))
 
+    @torch.no_grad()
+    def log_prior(self, cutoff: str) -> torch.Tensor:
+        """``log1p`` of the positive count per item in the splits visible at ``cutoff`` (cached)."""
+        if cutoff not in self._logpop:
+            counts = self.ds.item_counts(*CUTOFF_SPLITS[cutoff]).astype(np.float64)
+            self._logpop[cutoff] = torch.as_tensor(np.log1p(counts), dtype=torch.float32, device=self.device)
+        return self._logpop[cutoff]
+
     def score_fn(self, cutoff: str) -> ScoreFn:
         items = self.item_vectors()
 
         def f(users: np.ndarray) -> np.ndarray:
-            return (self.user_vectors(users, cutoff) @ items.T).float().cpu().numpy()
+            s = self.user_vectors(users, cutoff) @ items.T
+            if self.prior_alpha:
+                s = s + self.prior_alpha * self.log_prior(cutoff)
+            return s.float().cpu().numpy()
         return f
 
     def checkpoint(self) -> dict[str, Any]:

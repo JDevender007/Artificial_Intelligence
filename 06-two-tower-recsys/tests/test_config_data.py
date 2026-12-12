@@ -24,6 +24,13 @@ def test_overrides_and_validation():
         load_config(None, ["tower.nope=1"])
     assert not tower_variant(cfg.tower, "two_tower_nofeat").use_features
     assert tower_variant(cfg.tower, "two_tower_inbatch").n_random_neg == 0
+    assert tower_variant(cfg.tower, "two_tower_shared").shared_hist is True
+    assert tower_variant(cfg.tower, "two_tower_shared").use_features  # the shared encoder keeps the features
+    pp = tower_variant(cfg.tower, "two_tower_pp")
+    assert pp.pop_prior_grid[0] == 0.0 and len(pp.pop_prior_grid) > 1  # 0 is the plain model
+    # the plain model and the ablations must never inherit the prior grid
+    assert tower_variant(cfg.tower, "two_tower").pop_prior_grid == []
+    assert tower_variant(cfg.tower, "two_tower_nologq").pop_prior_grid == []
 
 
 def test_year_bucket():

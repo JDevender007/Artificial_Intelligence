@@ -2,7 +2,8 @@
 name: ml1m
 output_dir: outputs/ml1m
 seeds: [0, 1, 2]
-models: [popularity, bpr_mf, two_tower, two_tower_nofeat, two_tower_nologq, two_tower_inbatch]
+models: [popularity, bpr_mf, two_tower, two_tower_pp, two_tower_shared, two_tower_nofeat, two_tower_nologq,
+         two_tower_inbatch]
 serve_model: two_tower
 data:
   min_rating: 4

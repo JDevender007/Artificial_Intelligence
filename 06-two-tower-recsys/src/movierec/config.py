@@ -9,9 +9,16 @@ from typing import Any
 import yaml
 
 ML1M_URL = "https://files.grouplens.org/datasets/movielens/ml-1m.zip"
-# two_tower_* are ablations of the main model: no side features, no logQ correction, no extra random negatives
-MODELS = ("popularity", "bpr_mf", "two_tower", "two_tower_nofeat", "two_tower_nologq", "two_tower_inbatch")
+# two_tower_shared encodes the history with the item tower itself; two_tower_pp adds a popularity prior at
+# inference and picks its weight on validation. The rest are ablations of the main model: no side features,
+# no logQ correction, no extra random negatives.
+MODELS = ("popularity", "bpr_mf", "two_tower", "two_tower_shared", "two_tower_pp",
+          "two_tower_nofeat", "two_tower_nologq", "two_tower_inbatch")
 DETERMINISTIC = {"popularity"}
+# weights on log1p(item count) added to the retrieval score; 0.0 is the plain model, so the grid includes it.
+# The upper end is wide on purpose: alpha 0.4 was the boundary pick on the synthetic smoke set, and a grid that
+# stops where the data wants to go would silently cap the method. One weight is chosen on validation only.
+PRIOR_GRID = (0.0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.6)
 
 
 @dataclass
@@ -51,6 +58,8 @@ class TowerConfig:
     n_random_neg: int = 256  # uniform negatives shared by the batch, on top of in-batch negatives
     logq: bool = True  # subtract log(sampling probability) from in-batch logits (popularity correction)
     use_features: bool = True  # user gender/age/occupation, item genres/year
+    shared_hist: bool = False  # history = mean of the item tower's vectors, not a separate item-id table
+    pop_prior_grid: list[float] = field(default_factory=list)  # inference prior weights; empty = off
     id_dropout: float = 0.1  # map ids to "unknown" at this rate so cold users/items get a trained embedding
     lr: float = 1e-3
     weight_decay: float = 1e-6
@@ -87,12 +96,19 @@ class ExperimentConfig:
 def tower_variant(base: TowerConfig, name: str) -> TowerConfig:
     """The ablation ``name`` applied to the main two-tower config."""
     d = asdict(base)
+    d["shared_hist"] = False
+    d["pop_prior_grid"] = []
     if name == "two_tower_nofeat":
         d["use_features"] = False
     elif name == "two_tower_nologq":
         d["logq"] = False
     elif name == "two_tower_inbatch":
         d["n_random_neg"] = 0
+    elif name == "two_tower_shared":
+        d["shared_hist"] = True
+    elif name == "two_tower_pp":
+        # the plain model plus a prior whose weight is chosen on validation, never on test
+        d["pop_prior_grid"] = list(PRIOR_GRID)
     elif name != "two_tower":
         raise ValueError(name)
     return TowerConfig(**d)
