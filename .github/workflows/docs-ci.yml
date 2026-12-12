@@ -1,0 +1,41 @@
+name: docs-ci
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "scripts/check_accuracy_doc.py"
+      - "README.md"
+      - "*/scripts/check_readme_numbers.py"
+      - "*/reports/**"
+      - ".github/workflows/docs-ci.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "scripts/check_accuracy_doc.py"
+      - "README.md"
+      - "*/scripts/check_readme_numbers.py"
+      - "*/reports/**"
+      - ".github/workflows/docs-ci.yml"
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # stdlib only: the page is checked against the committed reports, nothing is re-run
+      - run: python scripts/check_accuracy_doc.py
+      - name: project README tables match their reports
+        run: |
+          set -euo pipefail
+          found=0
+          for f in */scripts/check_readme_numbers.py; do
+            [ -e "$f" ] || continue
+            found=1
+            echo "::group::$f"
+            python "$f"
+            echo "::endgroup::"
+          done
+          if [ "$found" -eq 0 ]; then echo "no per-project number checks found"; fi
