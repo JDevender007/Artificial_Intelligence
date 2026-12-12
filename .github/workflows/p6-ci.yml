@@ -21,4 +21,5 @@ jobs:
       - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r requirements-ci.txt && pip install -e . --no-deps
       - run: ruff check .
+      - run: python scripts/check_readme_numbers.py
       - run: pytest -q

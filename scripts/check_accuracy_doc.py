@@ -50,7 +50,7 @@ REPORTS: dict[str, tuple[str, ...]] = {
 # must be present in the *current* report for that project
 SPOT: dict[str, tuple[str, ...]] = {
     "02": ("0.3266", "0.8502"),
-    "06": ("0.339", "0.242"),
+    "06": ("0.132", "0.361"),
     "07": ("0.302", "0.257"),
     "09": ("25.684", "0.542"),
     "10": ("2,331.1", "-47.7"),

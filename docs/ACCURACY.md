@@ -24,7 +24,7 @@ Two conventions:
 | 03 | [ppe-safety-vision](../03-ppe-safety-vision/) | object detection | mAP50-95 ↑ | scratch_n **0.227 ± 0.008** | yolo26s, pretrained | **0.595 ± 0.001** | 200 images, 2,961 boxes | 3 |
 | 04 | [intent-routing](../04-intent-routing/) | text classification | macro-F1 ↑ | tfidf_lr **0.913 ± 0.000** | DistilBERT | **0.921 ± 0.006** | 3,080 Banking77 messages | 3 |
 | 05 | [load-forecasting](../05-load-forecasting/) | 24 h-ahead regression | MAE (kW) ↓ | seasonal_naive **0.5541** | transformer | **0.4369 ± 0.0000** | 329 origins × 24 h walk-forward | 3 |
-| 06 | [two-tower-recsys](../06-two-tower-recsys/) | top-k ranking | recall@10 ↑ | popularity **0.057 ± 0.000** · bpr_mf 0.057 ± 0.002 | **two_tower — loses** | **0.053 ± 0.004** | 1,188 users, temporal split | 3 |
+| 06 | [two-tower-recsys](../06-two-tower-recsys/) | top-k ranking | recall@10 ↑ | popularity **0.057 ± 0.000** · bpr_mf **0.057 ± 0.002** | `two_tower_pp` (prior weight on val) | **0.062 ± 0.004** | 1,188 users, temporal split | 3 |
 | 07 | [openbook-qa](../07-openbook-qa/) | extractive QA | token F1 ↑ | prompted, no retrieval **0.302** · plain RAG 0.257 | QLoRA `rag_ft` | **0.735 ± 0.008** | 1,000 SQuAD 2.0 questions, 53% unanswerable | 3 |
 | 08 | [guarded-tool-agent](../08-guarded-tool-agent/) | tool-use agent | task success ↑ | direct prompting **0.244 ± 0.077** | 7B agent, guard + retry | **0.878 ± 0.051** | 30 held-out tasks | 3 |
 | 09 | [domain-lora](../09-domain-lora/) | text-to-image | FID ↓ (KID×1000 ↓) | base SD 1.5 **103.663 ± 2.738** (48.508 ± 2.670) | LoRA r16 @ 800 | **54.956 ± 0.212** (18.100 ± 1.313) | 200 held-out species, 600 images | 3 |
@@ -45,18 +45,24 @@ Sources: `01-credit-risk-scoring/reports/results.md`,
 
 ## What the numbers do and do not say
 
-**Three projects do not beat their simple baseline, and say so:**
+**Two projects do not beat their simple baseline, and say so:**
 
-- **06** — the two-tower loses to both popularity and BPR-MF on recall@10 and
-  recall@20 (0.053 vs 0.057). It wins on coverage (0.339 vs 0.058) and tail share
-  (0.242 vs 0.000), which is the honest framing: it is a diversity model that
-  ranks worse.
 - **10** — the best heuristic (`dow_sS`, 2,331.1) edges out the best learned
   policy (`sb3_ppo`, 2,326.2 ± 5.2). The policy is close and far cheaper than a
   tuned heuristic to run, but it does not win.
 - **04** — DistilBERT's +0.008 macro-F1 is barely larger than its own seed spread
   (±0.006); the paired bootstrap CI touches 0. The TF-IDF baseline is a real
   competitor, not a straw man.
+
+**One win comes with a stated cost:**
+
+- **06** — the two-tower plus a popularity prior whose weight is chosen on the
+  validation period is the best row on recall@10 (0.062 vs 0.057 for both
+  baselines) and on recall@20 (0.105 vs 0.097 for BPR-MF), with a paired
+  bootstrap that excludes zero in both comparisons. It pays in catalogue
+  coverage: 0.132 against 0.361 for the identical tower without the prior, and
+  the tail and cold-item hits fall to zero. The row means "best on this metric",
+  not "best recommender", and the README says so in the same paragraph.
 
 **Two numbers need their ceiling stated:**
 
@@ -95,6 +101,14 @@ win. The ResNet change is +0.008, roughly 4.6σ.
 P09's gain came with a cost that belongs next to it: `mem_frac_ge_095` rose from
 0.432 to 0.542 and CLIP score fell from 33.29 to 33.03.
 
+A fourth row changed **after** the sweep, for a different reason: **06**'s
+capacity lever had been reverted, but a later lever — a popularity prior whose
+weight is chosen on the validation period — won on the test split. Its headline
+is now `two_tower_pp` at recall@10 0.062 ± 0.004 rather than the plain tower at
+0.053 ± 0.004, and the whole P06 report was regenerated in a single Kaggle run
+because a local re-run did not reproduce the committed torch rows. Both levers,
+and the rows they replaced, are recorded in `ACCURACY_SWEEP.md` §06.
+
 ## Verification
 
 `scripts/check_accuracy_doc.py` parses this page and fails if any of its numbers
@@ -107,6 +121,11 @@ change to this page:
 ```bash
 python scripts/check_accuracy_doc.py
 ```
+
+Each project whose README quotes a report table also has a checker that
+compares the two cell by cell, so a headline cannot drift from the file it
+claims to come from — for example
+`python 06-two-tower-recsys/scripts/check_readme_numbers.py`.
 
 It is a text-level check, not a re-computation: it proves this page agrees with
 the committed reports, not that the reports are right. The reports themselves are

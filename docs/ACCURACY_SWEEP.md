@@ -26,6 +26,12 @@ other six were reverted — four of them because the new number was *worse*
 baselines that could be re-executed bit-for-bit did reproduce bit-for-bit, which
 is what makes the negatives trustworthy rather than inconclusive.
 
+P06 is the one project where a second lever, tried after this sweep, did win: the
+sweep's capacity change was reverted, and an inference-time popularity prior
+chosen on the validation period then beat both baselines on the test split. §06
+records both attempts, including the single-run regeneration of that project's
+report.
+
 ## Verdicts
 
 | project | change | metric | committed | attempt | verdict |
@@ -35,7 +41,7 @@ is what makes the negatives trustworthy rather than inconclusive.
 | 03 ppe-safety-vision | yolo26s 50 → 80 epochs | mAP50-95 | **0.595 ± 0.001** | 0.591 ± 0.003 | reverted, worse by 0.004 |
 | 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
-| 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** | 0.051 ± 0.001 | reverted, ranking fell; diversity rose |
+| 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** (at the time) | 0.051 ± 0.001 | reverted, ranking fell; diversity rose — superseded by the prior lever in §06, headline now **0.062 ± 0.004** |
 | 07 openbook-qa | 3,000 → 6,000 SFT questions | F1 | 0.719 ± 0.011 | **0.735 ± 0.008** | **kept, +0.016 ≈ 2σ** |
 | 08 guarded-tool-agent | `max_steps` 8 → 12, `max_new_tokens` 192 → 256 | task success | 0.878 ± 0.051 | 0.878 ± 0.051 | reverted, no episode ever hit either limit |
 | 09 domain-lora | LoRA rank 8 → 16, alpha with it | KID ×1000 | 19.9 ± 3.2 | **18.1 ± 1.3** | **kept on fidelity; memorisation rose 0.43 → 0.54** |
@@ -186,16 +192,16 @@ insensitivity that extreme did not repeat locally (0.4306 / 0.4328 / 0.4401), so
 the committed `± 0.0000` should be read as "this run happened to converge to the
 same place three times", not as "the model has no variance".
 
-### 06 — 4× the capacity made the recommender more diverse and less accurate
+### 06 — capacity made it more diverse; a popularity prior made it accurate
 
-The two-tower was losing to BPR-MF (recall@20 0.088 vs 0.097), so the lever was
-capacity: dim 64 → 128, embedding 32 → 64, hidden 128 → 256, sampled negatives
-256 → 512. BPR was deliberately left at dim 64 so the baseline was not quietly
-strengthened alongside it.
+**Attempt 1 (in the sweep): 4× the capacity.** The two-tower was losing to
+BPR-MF, so the lever was capacity: dim 64 → 128, embedding 32 → 64, hidden
+128 → 256, sampled negatives 256 → 512. BPR was deliberately left at dim 64 so
+the baseline was not quietly strengthened alongside it.
 
 | model | recall@10 | recall@20 | NDCG@10 | coverage@20 | tail share@20 | cold item recall@20 |
 |---|---|---|---|---|---|---|
-| two_tower (committed) | **0.053 ± 0.004** | **0.088 ± 0.005** | **0.173 ± 0.006** | 0.339 ± 0.013 | 0.242 ± 0.017 | 0.000 ± 0.000 |
+| two_tower (committed at the time) | **0.053 ± 0.004** | **0.088 ± 0.005** | **0.173 ± 0.006** | 0.339 ± 0.013 | 0.242 ± 0.017 | 0.000 ± 0.000 |
 | two_tower (wider) | 0.051 ± 0.001 | 0.086 ± 0.001 | 0.171 ± 0.003 | **0.374 ± 0.038** | **0.263 ± 0.050** | **0.007 ± 0.012** |
 
 Every accuracy metric fell and every diversity metric rose. That is a coherent
@@ -210,6 +216,50 @@ The useful side effect: the `two_tower_nologq` ablation, which shares the wider
 tower, improved on both recall@10 (0.025 → 0.028) and recall@20 (0.045 → 0.050).
 So the capacity was not wasted everywhere — it was wasted where the model was
 already saturating. Reverted to dim 64 / emb 32 / 256 negatives.
+
+**Attempt 2 (after the sweep): one scalar at inference.** The capacity result
+pointed at the real problem. The no-logQ ablation says the tower's remaining
+error is popularity bias: uncorrected, it puts 76% of its recommendations in the
+tail and loses half its recall. So instead of buying capacity, the lever went to
+the other end of the same dial — an inference-time prior,
+`score + α · log1p(item count)`, with `count` taken from the splits visible
+before each cutoff and α chosen **per seed on the validation period** from a grid
+of 0.0 … 1.6 (ties go to the smaller α, and α = 0.0 reproduces the plain tower
+exactly). The grid had been widened from 0.4 before the ML-1M run because 0.4 was
+the boundary pick on the synthetic smoke set.
+
+| model | recall@10 | recall@20 | NDCG@10 | coverage@20 | tail share@20 |
+|---|---|---|---|---|---|
+| two_tower | 0.053 ± 0.002 | 0.090 ± 0.002 | 0.177 ± 0.001 | 0.361 ± 0.038 | 0.251 ± 0.027 |
+| **two_tower_pp** (α = 0.1 / 0.05 / 0.1) | **0.062 ± 0.004** | **0.105 ± 0.002** | **0.222 ± 0.010** | 0.132 ± 0.029 | 0.015 ± 0.014 |
+| two_tower_shared (control) | 0.054 ± 0.002 | 0.088 ± 0.004 | 0.183 ± 0.007 | 0.346 ± 0.069 | 0.236 ± 0.076 |
+| popularity | 0.057 ± 0.000 | 0.092 ± 0.000 | 0.217 ± 0.000 | 0.058 ± 0.000 | 0.000 ± 0.000 |
+| bpr_mf | 0.057 ± 0.002 | 0.097 ± 0.002 | 0.209 ± 0.013 | 0.257 ± 0.110 | 0.123 ± 0.096 |
+
+Paired bootstrap over the 1,188 test users: `two_tower_pp` − `bpr_mf`
++0.0081, 95% CI [+0.0034, +0.0129]; − popularity +0.0131 [+0.0084, +0.0186];
+− `two_tower` +0.0157 [+0.0108, +0.0205]. All three exclude zero, so the lever
+is kept and the headline row becomes `two_tower_pp`. The validation curve rises
+and then falls with the chosen α inside the grid, so the pick is not a boundary
+artefact.
+
+The control is a negative: sharing the item encoder for the history instead of a
+separate history-id table gives 0.088 vs 0.090, bootstrap −0.0019 with CI
+[−0.0055, +0.0015]. It is kept in the results table as an ablation, not as a
+headline.
+
+Two things are stated with the win rather than after it. First, it is bought with
+coverage: k=20 touches 0.132 of the catalogue instead of 0.361, tail share falls
+to 0.015 and the cold-item hits go to zero, so the correct claim is "best
+recall@k on this split". Second, the whole P06 table was regenerated in a single
+Kaggle T4 run rather than patched: a local re-run of the same six existing models
+did not reproduce the committed rows (popularity moved 2.8e-5, learned models up
+to 0.011) even though `data_summary.json` matched field for field, so mixing old
+and new rows would have been a cross-machine comparison. In the T4 run the two
+deterministic models reproduced bit-for-bit (`popularity`, `bpr_mf`: 0.000000
+difference per seed on recall@10 and recall@20), which is the check that the data
+and split are unchanged; the torch models each drifted by up to 0.0075 per seed
+while their means moved by at most 0.002.
 
 ### 07 — the clean win: twice the reader data, +0.016 F1
 

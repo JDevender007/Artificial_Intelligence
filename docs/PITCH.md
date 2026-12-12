@@ -22,7 +22,7 @@ For an interview "tell me about your projects" or a recorded intro. About 420 sp
 
 **2:25 – 2:50 · The pattern**
 
-"Across the portfolio, the negative results are reported next to the wins. A matrix-factorisation baseline beat my two-tower recommender. DistilBERT's accuracy gain over TF-IDF was within noise. A memorisation check I built for the diffusion model turned out to saturate. I trust a number more when I've also seen it fail."
+"Across the portfolio, the negative results are reported next to the wins. A matrix-factorisation baseline beat my first two-tower recommender; the fix that won was one scalar chosen on validation, not more capacity. DistilBERT's accuracy gain over TF-IDF was within noise. A memorisation check I built for the diffusion model turned out to saturate. I trust a number more when I've also seen it fail."
 
 **2:50 – 3:00 · Close**
 
