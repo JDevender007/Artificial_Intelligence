@@ -110,6 +110,11 @@ run), and the whole P06 report was regenerated in a single Kaggle run because a
 local re-run did not reproduce the committed torch rows. Both levers, and the
 rows they replaced, are recorded in `ACCURACY_SWEEP.md` §06.
 
+P09 got a second lever as well, and that one lost: doubling its step budget left
+FID inside the published seed interval while KID and memorisation got worse, so
+its headline stands unchanged and §09 of the sweep doc records the attempt,
+including the reason it was not a clean "more steps" test.
+
 ## Verification
 
 `scripts/check_accuracy_doc.py` parses this page and fails if any of its numbers

@@ -32,6 +32,12 @@ chosen on the validation period then beat both baselines on the test split. §06
 records both attempts, including the single-run regeneration of that project's
 report.
 
+P09 got a second lever too, and that one lost: doubling its step budget reached
+the published FID only within its seed interval while KID and memorisation got
+worse, so the r16 @ 800 headline stands. §09 records both attempts, and the
+thing that makes the second one unreadable as a pure "more steps" test — the
+step budget is also the length of the learning-rate schedule.
+
 ## Verdicts
 
 | project | change | metric | committed | attempt | verdict |
@@ -44,7 +50,7 @@ report.
 | 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** (at the time) | 0.051 ± 0.001 | reverted, ranking fell; diversity rose — superseded by the prior lever in §06, headline now **0.062 ± 0.004** |
 | 07 openbook-qa | 3,000 → 6,000 SFT questions | F1 | 0.719 ± 0.011 | **0.735 ± 0.008** | **kept, +0.016 ≈ 2σ** |
 | 08 guarded-tool-agent | `max_steps` 8 → 12, `max_new_tokens` 192 → 256 | task success | 0.878 ± 0.051 | 0.878 ± 0.051 | reverted, no episode ever hit either limit |
-| 09 domain-lora | LoRA rank 8 → 16, alpha with it | KID ×1000 | 19.9 ± 3.2 | **18.1 ± 1.3** | **kept on fidelity; memorisation rose 0.43 → 0.54** |
+| 09 domain-lora | LoRA rank 8 → 16, alpha with it | KID ×1000 | 19.9 ± 3.2 | **18.1 ± 1.3** | **kept on fidelity; memorisation rose 0.43 → 0.54**; a later 2× step budget reached FID 54.596 ± 3.213 with KID 22.374 — reverted (§09) |
 | 10 rl-inventory-control | none — re-run only | final profit | **2,326.2 ± 5.2** PPO | 2,324.6 ± 6.4 | no change; conclusions reproduce, point estimates do not |
 | 11 credit-risk-mlops | LightGBM 400×0.03/31 → 900×0.015/63, `colsample` 0.8→0.7, `reg_lambda` 1→2 | PR-AUC | **0.5551 ± 0.0025** | 0.5477 ± 0.0010 | reverted, worse by 0.0074 |
 
@@ -350,6 +356,58 @@ lucky seed. But two costs came with it, both with bootstrap CIs that exclude 0:
 Adopted on the primary metric (KID/FID), with the memorisation caveat written
 into the README rather than buried. `configs/main.yaml` keeps `rank: 16` and
 `reports/kaggle_t4/main/` has been replaced with this run.
+
+#### A second lever on 09: twice the budget (reverted)
+
+The committed run ended while FID was still falling (62.7 @400 → 55.0 @800), so
+the next lever was more steps: `steps: 800 → 1600`, checkpoints
+`[400, 800, 1600]`, everything else fixed (rank 16, alpha 16, lr 1e-4, warmup
+50, batch 4, seeds 0–2). One thing the config does not make obvious: `lr_at()`
+runs its cosine over `tc.steps`, so doubling the budget also **stretches the
+schedule**. The 400 and 800 points in this run are therefore not a reproduction
+of the committed rows — they are the same step counts on a slower decay.
+
+| variant | FID ↓ | KID×1000 ↓ | CLIP ↑ | top-5 | mem_frac_ge_095 |
+|---|---|---|---|---|---|
+| base SD 1.5 | 103.663 ± 2.738 | 48.508 ± 2.670 | 31.961 ± 0.175 | 0.140 ± 0.020 | 0.015 ± 0.009 |
+| r16 @ 400, 1600-step schedule | 64.091 ± 3.026 | 27.071 ± 3.455 | 33.205 ± 0.172 | 0.093 ± 0.008 | 0.445 ± 0.107 |
+| r16 @ 800, published (800-step schedule) | **54.956 ± 0.212** | **18.100 ± 1.313** | 33.027 ± 0.115 | 0.092 ± 0.008 | 0.542 ± 0.023 |
+| r16 @ 800, 1600-step schedule | 57.888 ± 1.705 | 23.138 ± 3.229 | 33.064 ± 0.179 | 0.073 ± 0.025 | 0.500 ± 0.031 |
+| r16 @ 1600 | 54.596 ± 3.213 | 22.374 ± 3.982 | 32.811 ± 0.228 | 0.083 ± 0.025 | 0.638 ± 0.063 |
+
+Reverted, on both halves of the pre-registered rule. FID fell by 0.36
+(54.596 against 54.956), which is inside the 95% interval of the published mean
+(±0.53 over three seeds) and a fifth of the new run's own seed spread; KID — the
+metric this project treats as primary, because it is unbiased at *n* = 200 — rose
+from 18.100 to 22.374. It does beat its own schedule's 800-step point (22.374
+against 23.138), so fidelity is still improving with steps; it simply never gets
+back to the published level on this curve. Memorisation rose again,
+0.542 → 0.638.
+
+Two things this run does establish:
+
+- **The published 800-step number depends on the schedule annealing to zero
+  inside the budget.** At 800 steps on the stretched schedule the model is worse
+  than the published 800-step model on all three seeds (57.888 against 54.956;
+  +1.97, +4.81, +2.02). "More steps" and "same learning-rate trajectory" are not
+  separable in this design, so the honest next lever would be a fixed schedule
+  with a longer tail — annealing the same curve — rather than a longer budget
+  that redefines it.
+- **Generation is deterministic; training is what moved.** The base row
+  reproduced bit-for-bit per seed (FID 101.581 / 102.645 / 106.765 and KID
+  45.427 / 50.138 / 49.961 identical to the committed run, across a changed
+  dependency stack), while every LoRA row differs — and the training log says
+  why: at step 100 the learning rate is 9.8907e-5 in the published run and
+  9.9743e-5 here, at step 150 it is 9.5677e-5 against 9.8976e-5. The adapters
+  were trained on a different curve by construction, so no row from this run is
+  comparable with a committed row and none were merged into
+  `reports/kaggle_t4/main/`.
+
+The attempt is archived with its own provenance in
+`reports/kaggle_t4/attempt_lora1600/` (`env.txt` and `versions.txt` show
+transformers 5.20.2 → 5.24.0 and diffusers 0.42.0 → 0.43.0 among others).
+`configs/main.yaml` is back to `steps: 800`, `checkpoints: [400, 800]`, so the
+config again matches the published table.
 
 ### 10 — conclusions reproduce, point estimates do not
 
