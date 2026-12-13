@@ -55,7 +55,7 @@ step budget is also the length of the learning-rate schedule.
 | 01 credit-risk-scoring | Optuna `n_trials` 50 → 120 for all three tuned models | PR-AUC | **0.5628 ± 0.0018** lightgbm_tuned | 0.5613 ± 0.0002 | no change; CV rose, test fell — reverted |
 | 02 vision-from-scratch | ResNet-18 128 → 224 px, batch 64; label smoothing 0.1 on the CNN | CIFAR-10 accuracy | 0.9535 ± 0.0011 ResNet-18 | **0.9613 ± 0.0017** | **kept, +0.0078 ≈ 4.6σ**; the CNN row is a tie |
 | 03 ppe-safety-vision | yolo26s 50 → 80 epochs | mAP50-95 | **0.595 ± 0.001** | 0.591 ± 0.003 | reverted, worse by 0.004 |
-| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2); then inverse-frequency class weights; then a 0.5/0.5 blend with TF-IDF | macro-F1 | **0.9213 ± 0.0063** | 0.9242 ± 0.0067 (epochs) · **0.9256 ± 0.0022** (weights) · **0.9341 ± 0.0018** (blend) | epochs reverted, +0.0028 is inside the seed spread; **weights kept**, +0.004, one seed carries it; **blend kept**, +0.0086, all three seeds — §04 |
+| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2); then inverse-frequency class weights; then a 0.5/0.5 blend with TF-IDF | macro-F1 | **0.9213 ± 0.0063** | 0.9242 ± 0.0067 (epochs) · **0.9256 ± 0.0022** (weights) · **0.9341 ± 0.0018** (blend) | epochs reverted, +0.0028 is inside the seed spread; **weights kept**, +0.004, one seed carries it; **blend kept**, +0.0086, all three seeds; on a second data draw the blend replicated (+0.0125) while the weights did not (+0.0000) — §04 |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** (at the time) | 0.051 ± 0.001 | reverted, ranking fell; diversity rose — superseded by the prior lever in §06, headline now **0.062 ± 0.004** |
 | 07 openbook-qa | 3,000 → 6,000 SFT questions | F1 | 0.719 ± 0.011 | **0.735 ± 0.008** | **kept, +0.016 ≈ 2σ** |
@@ -243,7 +243,9 @@ row answers "how accurate can this data get here" (0.9341) and the model card an
 prediction path keep `distilbert_cw` as the choice whenever the confidence score
 decides whether a message reaches a human. The other cost is additive: about
 40 ms per CPU request for both models instead of 30 for one, since there is no
-shared encoder to exploit.
+shared encoder to exploit. That mechanism sentence did not survive the second
+data draw — see §04's last subsection, which finds the blend *under*-confident
+even where TF-IDF is the better-calibrated member.
 
 Two ways this could have been dishonest, and were not: the weight was not tuned on
 the test set (the sweep in the report peaks 0.0003 higher at 0.6 and that value was
@@ -255,6 +257,72 @@ Adopted: the blend is the best-accuracy row in `docs/ACCURACY.md` and in the
 project README; `distilbert_cw` remains the single-model row and the serving
 recommendation when calibrated confidence matters. The report is
 `04-intent-routing/reports/kaggle_t4/ensemble.md`.
+
+#### The check that mattered: the same levers on a second data draw
+
+Banking77 has one official test set, so this cannot add unseen test data. What it
+can do is re-draw the rows the models were trained and validated on
+(`split_seed` 43 against 42), which tests the two weakest parts of the split-42
+result: that the hypothesis came out of that split's error analysis, and that the
+blend weight was fixed by hand. `configs/banking77_split43.yaml` held the question
+and the pass rule before the run started; the artifacts are in `reports/split43/`,
+and nothing published moved.
+
+| model | split 42 (published) | split 43 (second draw) |
+|---|---|---|
+| `tfidf_lr` | 0.9126 ± 0.0000 | 0.9140 ± 0.0000 |
+| `distilbert` | 0.9213 ± 0.0063 | 0.9233 ± 0.0020 |
+| `distilbert_cw` | 0.9256 ± 0.0022 | 0.9233 ± 0.0027 |
+| **blend 50/50** | **0.9341 ± 0.0018** | **0.9358 ± 0.0025** |
+| blend ECE | 0.0572 | 0.0397 |
+
+**The blend replicated.** +0.0125 over `distilbert_cw`, won on 3 of 3 seeds
+(+0.0116 / +0.0079 / +0.0180), seed-0 paired bootstrap +0.0116 with a 95% CI of
+[+0.0061, +0.0176]. The sweep peaks exactly at the pre-registered 0.5 on this
+draw, which is the first time the fixed weight has been anything but slightly
+pessimistic.
+
+**The class weights did not replicate, and that is the more useful finding.**
+`distilbert` scored 0.9233 ± 0.0020 against `distilbert_cw` 0.9233 ± 0.0027, i.e.
++0.0000 on the mean, with per-seed differences of +0.0030 / +0.0004 / −0.0034 and
+ECE moving the wrong way (0.0219 → 0.0251). Read against the split-42 per-seed
+gains (+0.0111 / +0.0009 / +0.0007), the honest conclusion is that the +0.0042 was
+the seed where the unweighted model was worst, not an effect of the weighting —
+which is exactly the caveat published with that adoption, now confirmed by a
+measurement instead of a suspicion. The published row stays, because it was a
+test-split win under a rule fixed in advance and a different *training* draw does
+not retroactively fail that rule; but the sweep's reading is that the weighting is
+close to a no-op and the blend is the lever that was real.
+
+**The hand-picked weight is worth about 0.006.** With validation probabilities
+saved, the weight can be chosen the way a new dataset would force: maximise
+macro-F1 on the 1,001-row validation split, then score test once. Validation
+picked 0.15 / 0.35 / 0.35 on the three seeds — never 0.5 — and those weights score
+0.9298 ± 0.0021 on test, −0.0060 against the fixed 0.5. So the fixed weight is
+worth +0.0060 that a proper selection procedure would not have found, which is
+larger than the ±0.0025 seed spread. The pre-registered corroboration rule still
+passes: the validation-chosen blend beats `distilbert_cw` on the mean and on 3 of
+3 seeds (+0.0035 / +0.0045 / +0.0116). Both statements are true at once, and the
+distinction is the point — the blend generalises, the specific 0.9341 does not
+fully.
+
+**The calibration story inverted.** Here `tfidf_lr` is the best-calibrated member
+(ECE 0.0148) and the blend is the worst (0.0397), so this is not inherited
+over-confidence. The blend's mean top probability is 0.8970 against an accuracy of
+0.9358: averaging pulls confidence towards the middle while accuracy rises, so it
+is **under-confident** by 0.0388. The serving recommendation is unchanged —
+accuracy first → blend, trustworthy confidence → `distilbert_cw` — but the fix, if
+it were wanted, is temperature scaling with T < 1 rather than the over-confidence
+case in the split-42 report. Untested here.
+
+What this still does not show: one official test set, so both columns share the
+same 3,080 messages; the 42 → 43 change is a training draw, not new data. The
+error analysis that produced the hypothesis was split 42's.
+
+Adopted: nothing. This run is a robustness check — it corroborates the blend,
+demotes the weighting to a likely no-op, and prices the hand-picked weight at
+0.006. The published rows in `docs/ACCURACY.md` are unchanged; the evidence lives
+in `04-intent-routing/reports/split43/`.
 
 ### 05 — reproduced exactly where it can be, and no lever was worth pulling
 

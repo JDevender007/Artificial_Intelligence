@@ -130,3 +130,37 @@ def test_select_weight_uses_validation_and_breaks_ties_towards_half() -> None:
     assert w_tie == 0.5 and len({r["macro_f1"] for r in curve_tie}) == 1
 
 
+def _ensemble_report_module():
+    """Import scripts/ensemble_report.py by path; it is a script, not part of the installed package."""
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "ensemble_report.py"
+    spec = importlib.util.spec_from_file_location("ensemble_report_under_test", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_val_verdict_does_not_claim_agreement_it_did_not_get() -> None:
+    """Regression: the report once printed "costs essentially nothing" while validation had picked 0.35."""
+    rep = _ensemble_report_module()
+    # all seeds agree on 0.5 - the reassuring sentence
+    assert "where a proper selection procedure lands" in rep._val_verdict(0.000, 0.0025, 3, 3) \
+        or "hand-picked weight needed" in rep._val_verdict(0.0, 0.0025, 3, 3)
+    # split 43's actual outcome: validation never picked 0.5 and the hand-picked weight was worth +0.0060
+    text = rep._val_verdict(-0.0060, 0.0025, 0, 3)
+    assert "costs essentially nothing" not in text
+    assert "**not** where validation put the weight" in text
+    assert "+0.0060" in text and "larger than" in text
+    # a small positive delta stays inside the seed spread and must say so
+    assert "inside the seed spread" in rep._val_verdict(+0.0010, 0.0025, 0, 3)
+
+
+def test_calibration_branch_follows_the_measured_ece_order() -> None:
+    """Regression: the report called TF-IDF over-confident on a split where it was the better calibrated member."""
+    rep = _ensemble_report_module()
+    assert rep._calibration_is_inherited_overconfidence(0.0632, 0.0215) is True   # split 42
+    assert rep._calibration_is_inherited_overconfidence(0.0148, 0.0251) is False  # split 43
+
+

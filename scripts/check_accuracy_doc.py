@@ -1,15 +1,17 @@
 """Check that docs/ACCURACY.md agrees with the committed report files.
 
 The accuracy page is a hand-maintained summary of eleven separate reports, which
-is exactly the kind of document that silently drifts. This script checks it three
+is exactly the kind of document that silently drifts. This script checks it four
 ways:
 
 1. every ``mean ± std`` pair in the summary table must appear in that project's
    report file;
-2. every single figure quoted in the prose and the baseline column must appear in
-   that report as a whole number (so ``0.302`` cannot be silently a typo for
-   ``0.312``);
-3. the "Sweep deltas" table must agree with ``docs/ACCURACY_SWEEP.md``, which
+2. every ``mean ± std`` pair anywhere else in the prose must appear in *some*
+   report or in ``docs/ACCURACY_SWEEP.md``, so a typo cannot hide in a sentence;
+3. the ``SPOT`` figures — scores quoted bare, which a pair check would miss — must
+   still exist in that project's report (that is a check on the report, not on the
+   sentence: a bare ``0.302`` in prose is not verified against anything);
+4. the "Sweep deltas" table must agree with ``docs/ACCURACY_SWEEP.md``, which
    holds the pre-sweep numbers that the reports no longer contain.
 
 It is a text-level check, not a re-computation: it proves the page agrees with
@@ -37,7 +39,9 @@ REPORTS: dict[str, tuple[str, ...]] = {
     "02": ("02-vision-from-scratch/reports/kaggle_t4/results.md",),
     "03": ("03-ppe-safety-vision/reports/kaggle_t4/results.md",),
     "04": ("04-intent-routing/reports/kaggle_t4/results.md",
-           "04-intent-routing/reports/kaggle_t4/ensemble.md"),
+           "04-intent-routing/reports/kaggle_t4/ensemble.md",
+           "04-intent-routing/reports/split43/results.md",
+           "04-intent-routing/reports/split43/ensemble.md"),
     "05": ("05-load-forecasting/reports/kaggle_cpu/results.md",),
     "06": ("06-two-tower-recsys/reports/kaggle_t4/results.md",),
     "07": ("07-openbook-qa/reports/kaggle_t4/squad/results.md",),
@@ -51,6 +55,7 @@ REPORTS: dict[str, tuple[str, ...]] = {
 # must be present in the *current* report for that project
 SPOT: dict[str, tuple[str, ...]] = {
     "02": ("0.3266", "0.8502"),
+    "04": ("0.9358", "0.9233", "0.0060"),  # the second-draw corroboration, reports/split43/
     "06": ("0.132", "0.361"),
     "07": ("0.302", "0.257"),
     "09": ("25.684", "0.542"),
@@ -154,6 +159,15 @@ def main() -> int:
                 problems.append(f"P{project}: figure {value} not found in {REPORTS[project][0]}")
 
     sweep = normalise(SWEEP.read_text(encoding="utf-8"))
+
+    # Every ``mean ± std`` pair anywhere in the prose must come from somewhere real. The table loop above ties
+    # each row to its own project; this catches a pair that belongs to no report at all (a typo, or a number
+    # invented in the text). Pre-sweep figures legitimately come from the sweep log instead, so it is a source.
+    every_source = "\n".join(report_text(REPORTS[p]) for p in REPORTS) + "\n" + sweep
+    for mean, std in sorted(set(PAIR.findall(doc)) - set(PAIR.findall(every_source))):
+        checked_pairs += 1
+        problems.append(f"{mean} ± {std} appears in no report and not in docs/ACCURACY_SWEEP.md")
+
     sweep_pairs = set(PAIR.findall(sweep))
     for project, row in delta_rows(doc):
         for mean, std in PAIR.findall(row):

@@ -52,6 +52,6 @@ This sweep is not a search. The shipped weight is the pre-registered 0.5, and th
 
 ## What this does not show
 
-- **One split.** Every number is measured on the fixed test split, and the hypothesis came from that split's error analysis (198 disagreements against a net gain of 40). The weight and the three conditions were fixed before the blend's numbers existed, which is what stops this being a search — but a second split is the real test, and it has not been run.
+- **One split.** Every number is measured on the fixed test split, and the hypothesis came from that split's error analysis (198 disagreements against a net gain of 40). The weight and the three conditions were fixed before the blend's numbers existed, which is what stops this being a search. A second training draw has since been run (`reports/split43/`) and it replicates the blend; this report remains the split-42 record.
 - **Test-sample noise only.** The bootstrap resamples the 3,080 test messages; it does not resample seeds or data. The three per-seed differences are the seed-level evidence, and they are all positive.
 - **Two members, one weight.** Other combinations (three-model averages, confidence-weighted routing, stacking) were not tried. A routing rule would have a threshold to tune and would need validation predictions this run did not save.

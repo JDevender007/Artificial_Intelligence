@@ -15,6 +15,19 @@
 #     evidence that the split-42 gain did not generalise.
 # Depth of the run is unchanged from banking77.yaml (same models, seeds, epochs, lr) so the only differences are
 # the split seed and that validation predictions are now saved.
+#
+# RESULT (run 2026-12-13, kernel devenderj/04-intent-routing-split43, version 1, T4). Report:
+# reports/split43/ensemble.md and reports/split43/results.md.
+#   - Blend: 0.9358 ± 0.0025 vs distilbert_cw 0.9233 ± 0.0027, +0.0125 over 3 seeds, won on 3/3 seeds
+#     (+0.0116/+0.0079/+0.0180), seed-0 paired bootstrap +0.0116, 95% CI [+0.0061, +0.0176]. Replicates.
+#   - Corroboration rule above: PASS — the validation-chosen blend scored 0.9298 ± 0.0021, beating
+#     distilbert_cw on the mean and on 3/3 seeds (+0.0035/+0.0045/+0.0116).
+#   - But validation never picked 0.5 (it picked 0.15/0.35/0.35), so the fixed weight is worth +0.0060 of test
+#     macro-F1 that the selection procedure would not have found. The headline's margin over an honestly
+#     selected blend is that much smaller than the fixed-weight number suggests.
+#   - Class weights did NOT replicate: distilbert 0.9233 ± 0.0020 vs distilbert_cw 0.9233 ± 0.0027
+#     (per seed +0.0030/+0.0004/-0.0034, ECE 0.0219 -> 0.0251). On this draw the split-42 +0.0042 looks like
+#     the seed that carried it, which is the caveat published with the adoption.
 name: banking77_split43
 output_dir: outputs/banking77_split43
 seeds: [0, 1, 2]

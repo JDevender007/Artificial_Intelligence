@@ -13,7 +13,7 @@
 > - The fix that worked was not more epochs (that attempt moved nothing). Inverse-frequency class weights for the rare intents, chosen by a rule fixed before the run: 0.926 ± 0.002 macro-F1, +0.013 over the baseline with a CI that excludes zero, and ECE 0.021 against 0.063.
 > - The two families turned out to be wrong on different messages, so a 0.5/0.5 probability blend — weight fixed in advance, nothing retrained — reached **0.934 ± 0.002**: +0.0086 over the weighted model, positive on all three seeds, bootstrap CI [+0.002, +0.012].
 > - Cost: calibration. The blend's ECE is 0.057, because averaging a calibrated model with an over-confident one gives over-confident probabilities. Accuracy first → blend; trustworthy confidence → the weighted model alone.
-> - Honest caveats: most of the weighting's own +0.004 came from the seed where it was worst (the spread narrowed ±0.006 → ±0.002), and both levers were measured on one fixed split.
+> - Honest caveats: most of the weighting's own +0.004 came from the seed where it was worst (the spread narrowed ±0.006 → ±0.002), and a second training draw has since come back at +0.0000 for the weighting while the blend replicated (+0.0125) — so the weighting looks like a no-op and the blend is the real lever. Choosing the blend weight on validation instead of fixing it at 0.5 costs about 0.006, which is the optimism in the hand-picked number. Both runs share Banking77's single test set.
 > - Most remaining errors are between near-duplicate intents (`top_up_failed` vs `top_up_reverted`, `verify_my_identity` vs `why_verify_identity`).
 >
 > Code, tests and the model card: [repo link]

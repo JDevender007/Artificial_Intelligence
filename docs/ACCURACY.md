@@ -122,6 +122,18 @@ cost is calibration: ECE 0.0572 against 0.0215, since averaging a calibrated mod
 with an over-confident one gives miscalibrated probabilities. That is why the page
 quotes the blend for accuracy and the single model for confidence.
 
+P04's two levers were then given the check the first run was missing: both were
+re-run on a second *training* draw (split seed 43, `reports/split43/`), with the
+blend weight chosen on validation instead of fixed by hand. The blend replicated —
+0.9358 ± 0.0025 against the weighted model's 0.9233 ± 0.0027, positive on all
+three seeds, bootstrap CI excluding zero — and the class weighting did not: on
+that draw it was +0.0000 with one seed negative, which turns the original seed
+caveat into a measurement and is why the page credits the blend rather than the
+weighting. Choosing the weight on validation rather than fixing it cost 0.0060 of
+test macro-F1, so the fixed weight carries that much optimism. §04 of
+`docs/ACCURACY_SWEEP.md` prices both, and records that the blend is
+*under*-confident on that draw rather than inheriting over-confidence.
+
 P09's gain came with a cost that belongs next to it: `mem_frac_ge_095` rose from
 0.432 to 0.542 and CLIP score fell from 33.29 to 33.03.
 
