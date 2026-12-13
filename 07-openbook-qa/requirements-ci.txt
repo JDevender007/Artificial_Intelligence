@@ -1,8 +1,11 @@
-# CPU-only CI: the tests use the fake backends, so no torch / transformers are installed.
+# CPU-only CI: the tests use the fake backends and a synthetic corpus, so no torch / transformers.
 numpy==2.5.2
 pandas==2.3.3
 scipy==1.18.0
 pyyaml==6.0.3
 tabulate==0.10.0
-pytest==9.1.1
-ruff==0.15.22
+fastapi==0.139.1
+uvicorn==0.51.0
+pydantic==2.13.4
+httpx==0.28.1
+-r requirements-dev.txt

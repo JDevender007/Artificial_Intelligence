@@ -72,18 +72,20 @@ Design choices, one recommendation each:
 
 ```
 07-openbook-qa/
-├── configs/            squad.yaml (full), smoke.yaml (GPU, minutes), test.yaml (synthetic, no torch)
+├── configs/            squad.yaml (full), smoke.yaml (GPU, minutes), test.yaml (synthetic, no torch), serve.yaml
 ├── src/ragqa/          bm25 chunking config data retrieve generate hf metrics prompts experiment explain utils
-├── scripts/            run_experiment.py  ask.py  make_notebook.py
-├── tests/              test_retrieval, test_text_metrics, test_pipeline (fake backends, no downloads)
+│                       api serving (HTTP layer + retrieval/gate/reader; no torch)
+├── scripts/            run_experiment.py  ask.py  make_notebook.py  export_model.py
+├── tests/              test_retrieval, test_text_metrics, test_pipeline (fakes), test_serving_api (synthetic corpus)
 ├── notebooks/          kaggle_run.ipynb  (thin wrapper: clone -> install -> smoke -> full)
 ├── reports/kaggle_t4/  committed run: squad/ (full) and smoke/, env.txt, versions.txt
-├── docs/               CAREER.md  DEMO_SCRIPT.md  INTERVIEW.md
+├── docs/               CAREER.md  DEMO_SCRIPT.md  INTERVIEW.md  RUNBOOK.md
+├── Dockerfile  docker-compose.yml  requirements-serve.txt  MODEL_CARD.md
 ├── pyproject.toml  requirements.txt  requirements-gpu.txt  requirements-dev.txt  requirements-ci.txt
 └── README.md
 ```
 
-`src/ragqa/hf.py` is the **only** module that imports torch/transformers/peft/bitsandbytes, and it imports them lazily — which is why the 15 tests run in CI with no GPU stack installed.
+`src/ragqa/hf.py` is the **only** module that imports torch/transformers/peft/bitsandbytes, and it imports them lazily — which is why all 44 tests run in CI with no GPU stack installed.
 
 ## Setup and run
 
@@ -93,7 +95,7 @@ python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt -r requirements.txt
 pip install -e . --no-deps
 
-pytest -q                      # 15 tests, fake backends, no download
+pytest -q                      # 44 tests, fake backends, synthetic corpus, no download
 ruff check .
 
 # Ask a single question from the CLI (needs the GPU extras)
@@ -118,6 +120,56 @@ Paper-mill sanity check with no downloads at all (synthetic SQuAD-format files, 
 ```powershell
 python scripts\run_experiment.py --config configs\test.yaml
 ```
+
+Serve the retrieval half — no GPU, no checkpoint, no dataset at request time:
+
+```powershell
+python scripts\export_model.py --config configs\serve.yaml   # downloads SQuAD once, writes artifacts/ (~1.5 MB)
+uvicorn ragqa.api:app                                        # reads RAGQA_ARTIFACT (default artifacts/)
+```
+
+```bash
+curl localhost:8000/health
+curl localhost:8000/ready
+curl -X POST localhost:8000/predict -H "content-type: application/json" \
+     -d '{"questions": ["Who wrote the novel Dune?"], "k": 5}'
+```
+
+## Serving (retrieval + abstention)
+
+The API is in `ragqa.api`, the ranking and the quote in `ragqa.serving` (so the mechanics are tested
+without HTTP). What ships is the half of this project a clean checkout can rebuild: **BM25 over the
+2,038 `window` chunks of the SQuAD dev corpus**, plus a calibrated abstention gate. The fine-tuned
+Qwen2.5-1.5B reader is not served — its weights and adapter are not in git and a CPU image cannot run
+them.
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | liveness only; never touches the artifact |
+| `GET /ready` | 503 with the reason until the artifact loads |
+| `GET /model` | chunker, threshold, artifact SHA-256, the measured metrics, versions |
+| `POST /predict` | `{questions: [...], k: 5}` → a quoted sentence with a citation, or an explained abstention |
+
+Three things worth knowing:
+
+- **The served retriever reproduces the committed row exactly.** Recall@1/5/20 and MRR@10 on test are
+  0.751 / 0.923 / 0.972 / 0.822 — the same digits as `retrieval.md` for `window + bm25`, because it is
+  the same corpus, chunker and scorer. Only the latency differs (1.5 ms here vs 0.2 ms on a T4, timed
+  through the service class).
+- **The abstention gate is a measured negative, not a win.** It is the `standout` statistic: how far
+  the best passage sits above the rest of its pool, in sigmas. Chosen on validation, it refuses 37% of
+  questions whose answers are genuinely outside the corpus, at the cost of 18% of answerable ones —
+  balanced accuracy 0.59. And on SQuAD 2.0's own unanswerable questions it is at chance (0.505),
+  which is the report's whole finding: telling "not answerable" from "answerable" in the same paragraph
+  needs a trained reader, not a retrieval score. Both numbers are in `MODEL_CARD.md`.
+- **Answers are quotes, not extractions.** The served reader is a deterministic sentence-level
+  baseline: F1 0.197 and EM 0.000 (a sentence never equals a 3–4 word span), with a gold answer inside
+  the quote 63.6% of the time. That is far below `rag_ft`'s 0.735 F1 and the API says so in its
+  `reader` field. The citation and the abstention are the deliverable; the sentence is a pointer.
+
+Operating notes: [`docs/RUNBOOK.md`](docs/RUNBOOK.md). Served-vs-committed tables, the gate's
+negative result, licensing and logging privacy: [`MODEL_CARD.md`](MODEL_CARD.md).
+
 
 `torch` is **not** pinned: the CUDA build comes from the Kaggle/Colab image. The versions the committed run actually used are recorded in [`reports/kaggle_t4/env.txt`](reports/kaggle_t4/env.txt): torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2, bitsandbytes 0.50.2, accelerate 1.15.0, Tesla T4. The full pip list is in `versions.txt`.
 
@@ -231,4 +283,6 @@ The tables above are copied from these files, never retyped. `predictions/` cont
 
 - Swap BGE for a stronger retriever and report the delta on the same split.
 - Add a real hallucination judge (an LLM) alongside the overlap metric and report both.
-- Serve the retriever as a service with a vector index (FAISS/Qdrant) and measure end-to-end latency per question.
+- Replace the served sentence-level reader with a trained span extractor (a small CPU-friendly model),
+  so the service can return an extracted answer instead of a quoted sentence — and re-measure a gate on
+  it, since the retrieval-strength gate measured here is only weakly discriminative.

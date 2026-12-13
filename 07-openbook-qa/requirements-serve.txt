@@ -1,0 +1,7 @@
+# Serving image/runtime: retrieval + HTTP only. No torch, no transformers, no dataset at runtime.
+numpy==2.5.2
+scipy==1.18.0
+pyyaml==6.0.3
+fastapi==0.139.1
+uvicorn==0.51.0
+pydantic==2.13.4

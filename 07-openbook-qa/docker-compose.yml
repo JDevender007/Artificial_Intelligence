@@ -1,0 +1,15 @@
+# Local deployment. Build the artifact first (downloads 4 MB + 28 MB of SQuAD JSON on the first run,
+# then chunks and indexes it in a few seconds):
+#   python scripts/export_model.py --config configs/serve.yaml
+services:
+  api:
+    build: .
+    image: openbook-qa:local
+    ports:
+      - "8000:8000"
+    environment:
+      RAGQA_ARTIFACT: /app/artifacts
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"

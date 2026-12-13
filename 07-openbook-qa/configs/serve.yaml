@@ -1,0 +1,25 @@
+# Serving artifact: the retrieval half of the full run, built by scripts/export_model.py.
+# The chunker, window and k_context match reports/kaggle_t4/squad/retrieval_choice.json, so the
+# served corpus is the same 2038 chunks the report's retrieval table is measured on.
+output_dir: artifacts
+
+data:
+  raw_dir: data/raw
+  n_val_articles: 8      # same split as configs/squad.yaml: val = 300 questions from 8 dev articles
+  n_val_questions: 300
+  n_test_questions: 1000
+  n_train_examples: 800   # the out-of-corpus probe pool (SQuAD train, disjoint articles); nothing is trained
+  split_seed: 0
+
+retrieval:
+  chunker: window
+  window_words: 100
+  window_overlap: 25
+  k_context: 5
+  ks: [1, 5, 20]
+
+threshold:
+  # grid = start, stop, step; the gate is chosen on validation balanced accuracy subject to keeping
+  # at least min_coverage of answerable questions answered, then measured once on test
+  grid: [0.0, 6.0, 0.01]
+  min_coverage: 0.85

@@ -1,23 +1,61 @@
 name: p7-ci
+
 on:
   push:
     branches: [main]
     paths: ["07-openbook-qa/**", ".github/workflows/p7-ci.yml"]
   pull_request:
     paths: ["07-openbook-qa/**", ".github/workflows/p7-ci.yml"]
+
+defaults:
+  run:
+    working-directory: 07-openbook-qa
+
 jobs:
-  test:
+  lint-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 07-openbook-qa
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: 07-openbook-qa/requirements*.txt
-      - run: pip install -r requirements-ci.txt && pip install -e . --no-deps
-      - run: ruff check .
-      - run: pytest -q
+      # No torch: the tests run the fake backends and the synthetic SQuAD-format corpus.
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-ci.txt
+          pip install -e . --no-deps
+      - name: Lint
+        run: ruff check .
+      # Types on the serving path only. These are the files that turn a question into a quote, and
+      # they are fully annotated; hf.py and experiment.py are not held to that standard.
+      - name: Types (serving path)
+        run: mypy src/ragqa/serving.py src/ragqa/api.py --ignore-missing-imports
+      # No-decrease gate at today's measured coverage (82% repo-wide; ragqa.hf is 0% by design because
+      # it needs torch + a GPU, and the serving path itself is 97-99%). The suite never downloads SQuAD.
+      - name: Tests (synthetic corpus, fake backends) with coverage gate
+        run: pytest --cov=ragqa --cov-report=term-missing --cov-fail-under=80
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t openbook-qa:ci .
+      # Proves the package imports with neither the dataset nor an artifact present.
+      - name: Import check inside the image
+        run: docker run --rm openbook-qa:ci python -c "import ragqa.api; print('ok')"
+      # Liveness must answer without a mounted artifact; readiness must refuse with a reason.
+      - name: Health 200, ready 503 with no artifact
+        run: |
+          docker run -d --name qa -p 8000:8000 openbook-qa:ci
+          sleep 10
+          health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health)
+          ready=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)
+          echo "health=$health ready=$ready"
+          docker logs qa
+          test "$health" = "200"
+          test "$ready" = "503"
+          docker rm -f qa
