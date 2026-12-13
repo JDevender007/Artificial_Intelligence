@@ -31,5 +31,24 @@ jobs:
           pip install -e . --no-deps
       - name: Lint
         run: ruff check .
-      - name: Tests (synthetic data, no download)
-        run: pytest
+      # Types are enforced on the serving path only: it is the code that turns a request into
+      # a decision, and it is small enough to be fully annotated. The experiment modules are
+      # not gated yet -- claiming otherwise would be worse than this honest boundary.
+      - name: Types (serving path)
+        run: mypy src/credit_default/serving.py src/credit_default/api.py --ignore-missing-imports
+      # The gate is a no-decrease check, not a target: it sits at today's measured coverage so
+      # a change cannot quietly delete tests. tests/test_serving_api.py covers the API contract
+      # (health/ready split, validation, protected-attribute refusal) as well as happy paths.
+      - name: Tests (synthetic data, no download) with coverage gate
+        run: pytest --cov=credit_default --cov-report=term-missing --cov-fail-under=60
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Proves the image builds and the app imports inside it. The artifact is intentionally
+      # not built here: that needs the dataset download and belongs to a deploy step.
+      - name: Build image
+        run: docker build -t credit-default:ci .
+      - name: Import check inside the image
+        run: docker run --rm credit-default:ci python -c "import credit_default.api; print('ok')"

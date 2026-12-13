@@ -1,0 +1,23 @@
+# Served artifact. This is a *refit* of the same pipeline the experiment uses, with fixed
+# hyper-parameters: the Optuna study lives in a gitignored SQLite file, so the tuned
+# configurations are not exported. Isotonic calibration and the decision threshold are fit
+# on a held-out slice of the training rows; the test split is scored once and the numbers
+# are written to artifacts/metrics.json.
+name: serve
+output: artifacts/model.joblib
+seed: 0
+model: lightgbm
+imbalance: class_weight        # none | class_weight (inverse frequency on the fit slice)
+calibration: isotonic          # isotonic | sigmoid
+calibration_size: 0.15         # fraction of train held out for calibration + threshold
+data:
+  raw_dir: data/raw
+  test_size: 0.2
+  split_seed: 42               # the split the published report uses
+params:
+  n_estimators: 400
+  learning_rate: 0.05
+  num_leaves: 31
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.8

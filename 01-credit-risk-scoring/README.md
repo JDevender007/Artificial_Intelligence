@@ -66,6 +66,53 @@ Runs are **resumable**: per-(seed, model) results are appended to `results_per_s
 
 If the automatic download fails (some networks reset the UCI connection), download the zip manually from the UCI page into `data/raw/` and rerun.
 
+## Serving
+
+The trained model ships behind a small HTTP service (`credit_default.api`). Export the
+artifact, then run it:
+
+```bash
+pip install -r requirements-serve.txt
+python scripts/export_model.py                 # writes artifacts/model.joblib + metrics.json
+uvicorn credit_default.api:app --port 8000
+curl -s localhost:8000/ready
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process is alive — never checks the model, so a missing artifact cannot cause a restart loop |
+| `GET /ready` | 200 with the model version once the artifact is loaded, 503 with the reason otherwise |
+| `GET /model` | the artifact's git SHA, dataset SHA-256, library versions and the metrics measured at export time |
+| `POST /predict` | `{"records": [...]}` → probability, `approve`/`review`, threshold and model version |
+
+Or with Docker (`docker-compose.yml`; `libgomp1` is installed in the image because LightGBM
+needs it):
+
+```bash
+docker compose run --rm api python scripts/export_model.py   # build artifact inside the image
+docker compose up -d
+```
+
+Decisions worth knowing about:
+
+- **Two probes, not one.** `/health` is liveness and `/ready` is readiness; collapsing them
+  is how a missing artifact turns into a crash loop.
+- **The API refuses protected attributes.** `SEX`, `EDUCATION`, `MARRIAGE` and `AGE` are not
+  in the request schema (`extra="forbid"`), so a caller cannot reintroduce the columns the
+  training pipeline drops.
+- **The served artifact is not the headline model.** The Optuna study behind the published
+  row lives in a gitignored SQLite file, so the service serves a fixed-hyper-parameter refit
+  and measures it honestly: **0.5369 PR-AUC, 0.020 below the tuned 0.5571**, with *better*
+  calibration (ECE 0.0120 vs 0.0151). Every number is in
+  [`MODEL_CARD.md`](MODEL_CARD.md); the export prints them and writes `artifacts/metrics.json`.
+- **No artifact is committed.** Binary weights are gitignored; the export is deterministic
+  from `configs/serve.yaml` + the dataset SHA-256 and takes about 35 s on a laptop CPU
+  (measured; 5-fold out-of-fold calibration plus one final fit).
+
+Full operating notes — deploy, rollback, what to alert on, known failure modes — are in
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md). The fairness audit in [`MODEL_CARD.md`](MODEL_CARD.md)
+records why this service must not make real credit decisions.
+
 ## Results
 
 Copied from `outputs/default/results.md` (full run, 3 seeds, 50 Optuna trials per model). Test set: 6,000 rows, positive rate 0.2212, the same for every seed. Values are mean ± std over seeds 0, 1, 2.

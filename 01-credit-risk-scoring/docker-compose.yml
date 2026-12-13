@@ -1,0 +1,19 @@
+# Local deployment. `docker compose up --build` builds the image and serves the artifact in
+# ./artifacts; if that directory is empty, run the export step first (one line, below).
+services:
+  api:
+    build: .
+    image: credit-default:local
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_ARTIFACT: /app/artifacts/model.joblib
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+    restart: "no"
+
+# Build the artifact inside the image (so pickle and interpreter agree), then start:
+#   docker compose run --rm api python scripts/export_model.py
+#   docker compose up

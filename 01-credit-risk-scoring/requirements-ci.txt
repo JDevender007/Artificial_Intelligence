@@ -1,6 +1,8 @@
 # CI installs this file and nothing else (see .github/workflows/p1-ci.yml).
 #
 # There is no smaller subset: tests/test_selection.py imports credit_default.experiment, which pulls
-# optuna, shap and matplotlib, so the CI pins are the runtime pins plus pytest and ruff.
+# optuna, shap and matplotlib, so the CI pins are the runtime pins plus pytest and ruff. The serving
+# pins come in through requirements-serve.txt because the API contract is tested, not just linted.
 -r requirements.txt
+-r requirements-serve.txt
 -r requirements-dev.txt
