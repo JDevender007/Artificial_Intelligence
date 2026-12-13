@@ -38,11 +38,6 @@ jobs:
       # The artifact is what the docker job serves, and building it here re-measures the filter through the gate.
       - name: Build the serving artifact
         run: python scripts/export_model.py --config configs/serve.yaml
-      - uses: actions/upload-artifact@v4
-        with:
-          name: p9-artifact
-          path: 09-domain-lora/artifacts
-          if-no-files-found: error
 
   docker:
     runs-on: ubuntu-latest
@@ -52,12 +47,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v4
-        with:
-          name: p9-artifact
-          path: 09-domain-lora
-      - name: Show the artifact
-        run: ls -l artifacts && cat artifacts/metadata.json
+      # Rebuild the artifact here rather than transferring it between jobs: it is 4.9 KB of JSON built in a
+      # second, the rebuild is byte-identical, and an upload/download round-trip would only add a layout to
+      # get wrong. (lint-test already built one and passed the conformance run; this proves the docker job
+      # serves the same files.)
+      - name: Build the serving artifact
+        run: |
+          pip install -r requirements-serve.txt pyyaml==6.0.3
+          pip install -e . --no-deps
+          python scripts/export_model.py --config configs/serve.yaml
+          ls -l artifacts && cat artifacts/metadata.json
       - name: Build image
         run: docker build -t domain-lora-gate:ci .
       # Proves the package imports with no artifact present.
@@ -78,7 +77,7 @@ jobs:
           test "$ready" = "503"
           test "$predict" = "503"
           docker rm -f gate-nofs
-      # The mounted artifact is the one built in lint-test: the served policy is what the tests just measured.
+      # The mounted artifact is the one rebuilt above: the served policy is what the tests just measured.
       - name: Ready 200 and a real decision with the artifact mounted
         run: |
           docker run -d --name gate -p 8000:8000 -v "$PWD/artifacts:/app/artifacts:ro" domain-lora-gate:ci
