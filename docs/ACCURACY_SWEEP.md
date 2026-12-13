@@ -17,11 +17,12 @@ scores.
 Runs write to `outputs/v2` so the committed `reports/` are never overwritten
 while an attempt is unevaluated.
 
-**Nine projects were given a lever; three won.** 02 moved its ResNet to 224 px
-(0.9535 → 0.9613), 07 got twice the training data (F1 0.719 → 0.735) and 09 got a
+**Nine projects were given a lever; four won.** 02 moved its ResNet to 224 px
+(0.9535 → 0.9613), 04 re-weighted the loss for its rarest intents (macro-F1
+0.9213 → 0.9256), 07 got twice the training data (F1 0.719 → 0.735) and 09 got a
 wider LoRA (KID ×1000 19.9 → 18.1, at a measurable cost in memorisation). The
-other six were reverted — four of them because the new number was *worse*
-(01, 03, 06, 11), two because it was indistinguishable from noise (04, 08). 05 and
+other five were reverted — four of them because the new number was *worse*
+(01, 03, 06, 11), one because it was indistinguishable from noise (08). 05 and
 10 were re-run unchanged as reproducibility checks. The four deterministic
 baselines that could be re-executed bit-for-bit did reproduce bit-for-bit, which
 is what makes the negatives trustworthy rather than inconclusive.
@@ -31,6 +32,11 @@ sweep's capacity change was reverted, and an inference-time popularity prior
 chosen on the validation period then beat both baselines on the test split. §06
 records both attempts, including the single-run regeneration of that project's
 report.
+
+P04 got a second lever too, and that one won: with the cross-entropy weighted by
+inverse class frequency the same recipe reached 0.9256 ± 0.0022 macro-F1 against
+0.9213 ± 0.0063, and the paired bootstrap excludes zero. Its catch is seed-level
+rather than test-level, and §04 states it.
 
 P09 got a second lever too, and that one lost: doubling its step budget reached
 the published FID only within its seed interval while KID and memorisation got
@@ -45,7 +51,7 @@ step budget is also the length of the learning-rate schedule.
 | 01 credit-risk-scoring | Optuna `n_trials` 50 → 120 for all three tuned models | PR-AUC | **0.5628 ± 0.0018** lightgbm_tuned | 0.5613 ± 0.0002 | no change; CV rose, test fell — reverted |
 | 02 vision-from-scratch | ResNet-18 128 → 224 px, batch 64; label smoothing 0.1 on the CNN | CIFAR-10 accuracy | 0.9535 ± 0.0011 ResNet-18 | **0.9613 ± 0.0017** | **kept, +0.0078 ≈ 4.6σ**; the CNN row is a tie |
 | 03 ppe-safety-vision | yolo26s 50 → 80 epochs | mAP50-95 | **0.595 ± 0.001** | 0.591 ± 0.003 | reverted, worse by 0.004 |
-| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2) | accuracy | **0.9214 ± 0.0063** | 0.9242 ± 0.0067 | reverted, +0.0028 is inside the seed spread |
+| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2); then inverse-frequency class weights | macro-F1 | **0.9213 ± 0.0063** | 0.9242 ± 0.0067 (epochs) · **0.9256 ± 0.0022** (weights) | epochs reverted, +0.0028 is inside the seed spread; **weights kept**, +0.004 — §04 |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** (at the time) | 0.051 ± 0.001 | reverted, ranking fell; diversity rose — superseded by the prior lever in §06, headline now **0.062 ± 0.004** |
 | 07 openbook-qa | 3,000 → 6,000 SFT questions | F1 | 0.719 ± 0.011 | **0.735 ± 0.008** | **kept, +0.016 ≈ 2σ** |
@@ -151,11 +157,11 @@ Reverted to the 50-epoch default; the other four rows were untouched throughout
 and reproduced their committed numbers, so the split and the eval harness are
 unchanged.
 
-### 04 — two extra epochs moved accuracy by less than one standard deviation
+### 04 — extra epochs moved nothing, inverse-frequency weights moved a little
 
 | | accuracy | macro-F1 | ECE |
 |---|---|---|---|
-| 5 epochs (committed) | 0.9214 ± 0.0063 | 0.9213 ± 0.0063 | **0.0234 ± 0.0052** |
+| 5 epochs (unweighted, kept as the control) | 0.9214 ± 0.0063 | 0.9213 ± 0.0063 | **0.0234 ± 0.0052** |
 | 8 epochs (attempt) | 0.9242 ± 0.0067 | 0.9242 ± 0.0066 | 0.0287 ± 0.0085 |
 
 +0.0028 accuracy against a seed spread of ±0.0067 — a third of a standard
@@ -167,6 +173,41 @@ has been pushed further past the point where its confidence was honest.
 Reverted to 5 epochs, so the config matches the published table again. The
 `tfidf_lr` baseline reproduced exactly (`0.9123376623376623` in both runs), which
 is the control proving the split and the tokeniser are unchanged.
+
+#### The lever that did win: inverse-frequency class weights
+
+The epoch change was a capacity lever. The second attempt targets the metric
+directly: the same recipe, with the cross-entropy weighted by inverse class
+frequency and normalised to mean 1 over the 77 classes present in training. The
+pass rule was written before the run — adopt only if the 3-seed test macro-F1 beat
+the unweighted model **and** the row-level paired bootstrap of
+`distilbert_cw − distilbert` excluded 0.
+
+| model | macro-F1 | accuracy | ECE |
+|---|---|---|---|
+| `distilbert` (unweighted control) | 0.9213 ± 0.0063 | 0.9214 ± 0.0063 | 0.0234 ± 0.0052 |
+| `distilbert_cw` (inverse-frequency weights) | **0.9256 ± 0.0022** | **0.9254 ± 0.0021** | **0.0215 ± 0.0019** |
+
+Both conditions held, so the weighted model is the published row. Per seed it
+scored 0.9256 / 0.9278 / 0.9234 against 0.9145 / 0.9269 / 0.9227, so the paired
+gains are +0.0111 / +0.0009 / +0.0007. The mean (+0.0042) is therefore carried by
+the seed where the unweighted model was worst, and a 3-seed t-test is about 1.2;
+the row-level bootstrap (+0.0111, 95% CI [+0.0065, +0.0167]) measures the test
+sample, not the seed draw. What the weighting unambiguously did is shrink the
+spread: ±0.0063 → ±0.0022.
+
+The mechanism shows up where it should, and weakly. Quartile the 77 intents by
+training rows and the mean per-intent F1 gain over the control is +0.009 in the
+rarest quartile (35-111 rows) against +0.002 to +0.004 in the other three
+(correlation of log rows with gain: −0.37), while 24 intents got worse. Early
+stopping cannot see the win: validation macro-F1 at epoch 5 is 0.9205 weighted
+against 0.9214 unweighted, while the 3,080-row test set separates them by +0.004.
+That is a reminder that a 1,001-row validation split is a weaker instrument than
+the metric it stands in for.
+
+Adopted: `configs/banking77.yaml` keeps `distilbert_cw`, `reports/kaggle_t4/` is
+the single run that produced every row above, and `distilbert` stays in the same
+table as the control. The full report is `04-intent-routing/reports/kaggle_t4/`.
 
 ### 05 — reproduced exactly where it can be, and no lever was worth pulling
 

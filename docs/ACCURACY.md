@@ -22,7 +22,7 @@ Two conventions:
 | 01 | [credit-risk-scoring](../01-credit-risk-scoring/) | tabular binary classification | PR-AUC ↑ | logreg_tuned **0.4957 ± 0.0003** | lightgbm_tuned | **0.5628 ± 0.0018** | 6,000 rows, 22.1% positive | 3 |
 | 02 | [vision-from-scratch](../02-vision-from-scratch/) | image classification | test accuracy ↑ | linear probe 0.3266 (CIFAR-10) / 0.8502 (MNIST) | CNN from scratch / pretrained ResNet-18 | **0.9068 ± 0.0013** (CIFAR-10 scratch) · **0.9613 ± 0.0017** (ResNet-18) · **0.9963 ± 0.0004** (MNIST) | official 10,000-image test split | 3 |
 | 03 | [ppe-safety-vision](../03-ppe-safety-vision/) | object detection | mAP50-95 ↑ | scratch_n **0.227 ± 0.008** | yolo26s, pretrained | **0.595 ± 0.001** | 200 images, 2,961 boxes | 3 |
-| 04 | [intent-routing](../04-intent-routing/) | text classification | macro-F1 ↑ | tfidf_lr **0.913 ± 0.000** | DistilBERT | **0.921 ± 0.006** | 3,080 Banking77 messages | 3 |
+| 04 | [intent-routing](../04-intent-routing/) | text classification | macro-F1 ↑ | tfidf_lr **0.913 ± 0.000** | DistilBERT, inverse-frequency class weights | **0.926 ± 0.002** | 3,080 Banking77 messages | 3 |
 | 05 | [load-forecasting](../05-load-forecasting/) | 24 h-ahead regression | MAE (kW) ↓ | seasonal_naive **0.5541** | transformer | **0.4369 ± 0.0000** | 329 origins × 24 h walk-forward | 3 |
 | 06 | [two-tower-recsys](../06-two-tower-recsys/) | top-k ranking | recall@10 ↑ | popularity **0.057 ± 0.000** · bpr_mf **0.057 ± 0.002** | `two_tower_pp` (prior weight on val) | **0.062 ± 0.004** | 1,188 users, temporal split | 3 |
 | 07 | [openbook-qa](../07-openbook-qa/) | extractive QA | token F1 ↑ | prompted, no retrieval **0.302** · plain RAG 0.257 | QLoRA `rag_ft` | **0.735 ± 0.008** | 1,000 SQuAD 2.0 questions, 53% unanswerable | 3 |
@@ -45,17 +45,21 @@ Sources: `01-credit-risk-scoring/reports/results.md`,
 
 ## What the numbers do and do not say
 
-**Two projects do not beat their simple baseline, and say so:**
+**One project does not beat its simple baseline, and says so:**
 
 - **10** — the best heuristic (`dow_sS`, 2,331.1) edges out the best learned
   policy (`sb3_ppo`, 2,326.2 ± 5.2). The policy is close and far cheaper than a
   tuned heuristic to run, but it does not win.
-- **04** — DistilBERT's +0.008 macro-F1 is barely larger than its own seed spread
-  (±0.006); the paired bootstrap CI touches 0. The TF-IDF baseline is a real
-  competitor, not a straw man.
 
-**One win comes with a stated cost:**
+**Two wins come with a stated cost:**
 
+- **04** — the class-weighted DistilBERT is at 0.926 ± 0.002 macro-F1 against
+  0.913 for TF-IDF, and its seed-0 paired bootstrap excludes zero (+0.0130,
+  95% CI [+0.0040, +0.0221]). Both costs are stated beside it: on the same
+  4-core CPU it takes 3.2× as long per request (30 vs 9.4 ms) and a thirtieth of
+  the batch throughput, and most of the +0.004 over the unweighted model came
+  from one seed (+0.0111 / +0.0009 / +0.0007), so the spread narrowing from
+  ±0.006 to ±0.002 is part of the result rather than a footnote.
 - **06** — the two-tower plus a popularity prior whose weight is chosen on the
   validation period is the best row on recall@10 (0.062 vs 0.057 for both
   baselines) and on recall@20 (0.105 vs 0.097 for BPR-MF), with a paired
@@ -80,7 +84,7 @@ Sources: `01-credit-risk-scoring/reports/results.md`,
 
 ## Sweep deltas
 
-Three of the eleven changed during the accuracy sweep. Everything else was
+Four of the eleven changed during the accuracy sweep. Everything else was
 either reverted or reproduced unchanged; the reasoning is in
 [`ACCURACY_SWEEP.md`](ACCURACY_SWEEP.md).
 
@@ -91,6 +95,7 @@ the current report files carry them.
 | project | before | after | change |
 |---|---|---|---|
 | 02 | ResNet-18 0.9535 ± 0.0011 | **0.9613 ± 0.0017** | 128 → 224 px, batch 64 |
+| 04 | macro-F1 0.9213 ± 0.0063 | **0.9256 ± 0.0022** | inverse-frequency class weights |
 | 07 | F1 0.719 ± 0.011 | **0.735 ± 0.008** | 3,000 → 6,000 SFT questions |
 | 09 | FID 57.8 ± 4.0 / KID 19.9 ± 3.2 | **54.956 ± 0.212 / 18.100 ± 1.313** | LoRA rank 8 → 16 |
 
@@ -98,10 +103,15 @@ P02's from-scratch CNN also moved, from 0.9055 ± 0.0005 to 0.9068 ± 0.0013, bu
 came with label smoothing 0.1 and is inside one standard deviation — a tie, not a
 win. The ResNet change is +0.008, roughly 4.6σ.
 
+P04's gain is unevenly distributed: the three paired differences are +0.0111 /
++0.0009 / +0.0007, so the mean +0.0042 is carried by the seed where the unweighted
+model was worst, and a 3-seed t-test is about 1.2. The row-level CI in its report
+covers the test sample, not the seed draw. The README quotes both.
+
 P09's gain came with a cost that belongs next to it: `mem_frac_ge_095` rose from
 0.432 to 0.542 and CLIP score fell from 33.29 to 33.03.
 
-A fourth row changed **after** the sweep, for a different reason: **06**'s
+A fifth row changed **after** the sweep, for a different reason: **06**'s
 capacity lever had been reverted, but a later lever — a popularity prior whose
 weight is chosen on the validation period — won on the test split. Its headline
 is now `two_tower_pp` at recall@10 0.062 ± 0.004 rather than the plain tower

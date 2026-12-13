@@ -182,8 +182,10 @@ def error_analysis(s: Splits, preds: dict[str, np.ndarray], cfg: ExperimentConfi
         ea["agreement"] = {"both_right": int((a & b).sum()), "only_baseline_right": int((a & ~b).sum()),
                            "only_main_right": int((~a & b).sum()), "both_wrong": int((~a & ~b).sum())}
         ea["bootstrap"] = paired_bootstrap(y, hard[base], hard[main], k, cfg.n_bootstrap, seed)
-    if {"distilbert", "distilbert_cw"} <= set(models):
-        # the lever's own comparison: same model, same data, only the loss weighting differs
+    if base == "tfidf_lr" and {"distilbert", "distilbert_cw"} <= set(models):
+        # the lever's own comparison: same model, same data, only the loss weighting differs.
+        # It is only *extra* when the main comparison is against the baseline; with just the two
+        # DistilBERT variants it would print the same line twice.
         ea["variant_bootstrap"] = paired_bootstrap(y, hard["distilbert"], hard["distilbert_cw"], k,
                                                    cfg.n_bootstrap, seed)
     wrong = np.flatnonzero(hard[main] != y)

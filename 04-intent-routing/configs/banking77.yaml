@@ -4,6 +4,9 @@
 # weighted by inverse class frequency, because macro-F1 counts the 20 rarest intents as much as the largest one.
 # Adopted only if its 3-seed test macro-F1 beats distilbert's AND the row-level paired bootstrap of
 # (distilbert_cw - distilbert) excludes 0; otherwise 0.921 +- 0.006 stays and the attempt is archived as a negative.
+# Verdict: both held, so distilbert_cw is the shipped headline - 0.9256 +- 0.0022 against 0.9213 +- 0.0063 over
+# 3 seeds, paired bootstrap +0.0111, 95% CI [+0.0065, +0.0167]. distilbert stays in the list as the control.
+# The per-seed gains (+0.0111/+0.0009/+0.0007) are uneven, so the README quotes them next to the mean.
 name: banking77
 output_dir: outputs/banking77
 seeds: [0, 1, 2]

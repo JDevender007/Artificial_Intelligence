@@ -1,7 +1,7 @@
 """Top-k intents for queries, from a saved model of a finished run.
 
     python scripts/predict.py --run outputs/banking77 --model tfidf_lr "my card still hasn't arrived"
-    python scripts/predict.py --run outputs/banking77 --model distilbert --threshold 0.5 "..."
+    python scripts/predict.py --run outputs/banking77 --model distilbert_cw --threshold 0.5 "..."
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def load_predictor(run: Path, model: str, n_labels: int):
     from textclf.config import load_config
 
     cfg = load_config(run / "config.yaml")
-    path = run / "models" / "distilbert"
+    path = run / "models" / model  # one directory per variant, so cw never silently loads the unweighted weights
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     m = AutoModelForSequenceClassification.from_pretrained(path).to(dev)
     return BertPredictor(m, AutoTokenizer.from_pretrained(path), cfg.bert, dev)
@@ -37,7 +37,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("texts", nargs="+")
     ap.add_argument("--run", default="outputs/banking77", type=Path)
-    ap.add_argument("--model", default="tfidf_lr", choices=["tfidf_lr", "distilbert"])
+    ap.add_argument("--model", default="tfidf_lr", choices=["tfidf_lr", "distilbert", "distilbert_cw"])
     ap.add_argument("--k", type=int, default=3)
     ap.add_argument("--threshold", type=float, default=0.0, help="below this top-1 confidence, answer 'unsure'")
     a = ap.parse_args()

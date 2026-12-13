@@ -1,269 +1,239 @@
 {
   "seed": 0,
-  "main": "distilbert",
+  "main": "distilbert_cw",
   "baseline": "tfidf_lr",
   "worst_classes": [
     {
-      "intent": "pending_transfer",
+      "intent": "why_verify_identity",
       "support": 40,
-      "tfidf_lr_f1": 0.810126582278481,
-      "distilbert_f1": 0.7605633802816901
+      "tfidf_lr_f1": 0.8641975308641975,
+      "distilbert_f1": 0.7945205479452054,
+      "distilbert_cw_f1": 0.7848101265822784
     },
     {
       "intent": "verify_my_identity",
       "support": 40,
       "tfidf_lr_f1": 0.8461538461538461,
-      "distilbert_f1": 0.7848101265822784
-    },
-    {
-      "intent": "card_payment_not_recognised",
-      "support": 40,
-      "tfidf_lr_f1": 0.8717948717948718,
-      "distilbert_f1": 0.7901234567901234
-    },
-    {
-      "intent": "why_verify_identity",
-      "support": 40,
-      "tfidf_lr_f1": 0.8641975308641975,
-      "distilbert_f1": 0.7945205479452054
+      "distilbert_f1": 0.7848101265822784,
+      "distilbert_cw_f1": 0.8192771084337349
     },
     {
       "intent": "topping_up_by_card",
       "support": 40,
       "tfidf_lr_f1": 0.88,
-      "distilbert_f1": 0.8
+      "distilbert_f1": 0.8,
+      "distilbert_cw_f1": 0.8205128205128205
+    },
+    {
+      "intent": "declined_transfer",
+      "support": 40,
+      "tfidf_lr_f1": 0.8767123287671232,
+      "distilbert_f1": 0.8235294117647058,
+      "distilbert_cw_f1": 0.8235294117647058
+    },
+    {
+      "intent": "compromised_card",
+      "support": 40,
+      "tfidf_lr_f1": 0.9,
+      "distilbert_f1": 0.8493150684931506,
+      "distilbert_cw_f1": 0.8378378378378378
+    },
+    {
+      "intent": "declined_card_payment",
+      "support": 40,
+      "tfidf_lr_f1": 0.9176470588235294,
+      "distilbert_f1": 0.8666666666666667,
+      "distilbert_cw_f1": 0.8478260869565217
+    },
+    {
+      "intent": "pending_transfer",
+      "support": 40,
+      "tfidf_lr_f1": 0.810126582278481,
+      "distilbert_f1": 0.7605633802816901,
+      "distilbert_cw_f1": 0.85
+    },
+    {
+      "intent": "reverted_card_payment?",
+      "support": 40,
+      "tfidf_lr_f1": 0.8809523809523809,
+      "distilbert_f1": 0.8470588235294118,
+      "distilbert_cw_f1": 0.8536585365853658
     },
     {
       "intent": "balance_not_updated_after_bank_transfer",
       "support": 40,
       "tfidf_lr_f1": 0.7469879518072289,
-      "distilbert_f1": 0.8157894736842105
+      "distilbert_f1": 0.8157894736842105,
+      "distilbert_cw_f1": 0.8571428571428571
     },
     {
-      "intent": "declined_transfer",
+      "intent": "card_payment_not_recognised",
       "support": 40,
-      "tfidf_lr_f1": 0.8767123287671232,
-      "distilbert_f1": 0.8235294117647058
+      "tfidf_lr_f1": 0.8717948717948718,
+      "distilbert_f1": 0.7901234567901234,
+      "distilbert_cw_f1": 0.8571428571428571
     },
     {
-      "intent": "transfer_not_received_by_recipient",
+      "intent": "declined_cash_withdrawal",
       "support": 40,
-      "tfidf_lr_f1": 0.8433734939759037,
-      "distilbert_f1": 0.8314606741573034
+      "tfidf_lr_f1": 0.891566265060241,
+      "distilbert_f1": 0.8695652173913043,
+      "distilbert_cw_f1": 0.8602150537634409
     },
     {
       "intent": "fiat_currency_support",
       "support": 40,
       "tfidf_lr_f1": 0.8767123287671232,
-      "distilbert_f1": 0.8461538461538461
+      "distilbert_f1": 0.8461538461538461,
+      "distilbert_cw_f1": 0.8641975308641975
     },
     {
       "intent": "top_up_reverted",
       "support": 40,
       "tfidf_lr_f1": 0.825,
-      "distilbert_f1": 0.8461538461538461
+      "distilbert_f1": 0.8461538461538461,
+      "distilbert_cw_f1": 0.868421052631579
     },
     {
-      "intent": "reverted_card_payment?",
+      "intent": "transfer_into_account",
       "support": 40,
-      "tfidf_lr_f1": 0.8809523809523809,
-      "distilbert_f1": 0.8470588235294118
+      "tfidf_lr_f1": 0.8860759493670886,
+      "distilbert_f1": 0.9135802469135802,
+      "distilbert_cw_f1": 0.8717948717948718
     },
     {
-      "intent": "compromised_card",
+      "intent": "card_payment_fee_charged",
       "support": 40,
-      "tfidf_lr_f1": 0.9,
-      "distilbert_f1": 0.8493150684931506
-    },
-    {
-      "intent": "lost_or_stolen_card",
-      "support": 40,
-      "tfidf_lr_f1": 0.9135802469135802,
-      "distilbert_f1": 0.8536585365853658
-    },
-    {
-      "intent": "direct_debit_payment_not_recognised",
-      "support": 40,
-      "tfidf_lr_f1": 0.9090909090909091,
-      "distilbert_f1": 0.8607594936708861
-    },
-    {
-      "intent": "declined_card_payment",
-      "support": 40,
-      "tfidf_lr_f1": 0.9176470588235294,
-      "distilbert_f1": 0.8666666666666667
+      "tfidf_lr_f1": 0.9367088607594937,
+      "distilbert_f1": 0.8809523809523809,
+      "distilbert_cw_f1": 0.8735632183908046
     }
   ],
   "baseline_better": [
     {
-      "intent": "card_payment_not_recognised",
-      "tfidf_lr_f1": 0.8717948717948718,
-      "distilbert_f1": 0.7901234567901234
-    },
-    {
-      "intent": "topping_up_by_card",
-      "tfidf_lr_f1": 0.88,
-      "distilbert_f1": 0.8
-    },
-    {
       "intent": "why_verify_identity",
       "tfidf_lr_f1": 0.8641975308641975,
-      "distilbert_f1": 0.7945205479452054
-    },
-    {
-      "intent": "verify_my_identity",
-      "tfidf_lr_f1": 0.8461538461538461,
-      "distilbert_f1": 0.7848101265822784
-    },
-    {
-      "intent": "lost_or_stolen_card",
-      "tfidf_lr_f1": 0.9135802469135802,
-      "distilbert_f1": 0.8536585365853658
-    },
-    {
-      "intent": "card_payment_fee_charged",
-      "tfidf_lr_f1": 0.9367088607594937,
-      "distilbert_f1": 0.8809523809523809
-    },
-    {
-      "intent": "declined_transfer",
-      "tfidf_lr_f1": 0.8767123287671232,
-      "distilbert_f1": 0.8235294117647058
+      "distilbert_cw_f1": 0.7848101265822784
     },
     {
       "intent": "declined_card_payment",
       "tfidf_lr_f1": 0.9176470588235294,
-      "distilbert_f1": 0.8666666666666667
+      "distilbert_cw_f1": 0.8478260869565217
+    },
+    {
+      "intent": "card_payment_fee_charged",
+      "tfidf_lr_f1": 0.9367088607594937,
+      "distilbert_cw_f1": 0.8735632183908046
     },
     {
       "intent": "compromised_card",
       "tfidf_lr_f1": 0.9,
-      "distilbert_f1": 0.8493150684931506
+      "distilbert_cw_f1": 0.8378378378378378
     },
     {
-      "intent": "pending_transfer",
-      "tfidf_lr_f1": 0.810126582278481,
-      "distilbert_f1": 0.7605633802816901
+      "intent": "topping_up_by_card",
+      "tfidf_lr_f1": 0.88,
+      "distilbert_cw_f1": 0.8205128205128205
     },
     {
-      "intent": "direct_debit_payment_not_recognised",
-      "tfidf_lr_f1": 0.9090909090909091,
-      "distilbert_f1": 0.8607594936708861
-    },
-    {
-      "intent": "supported_cards_and_currencies",
-      "tfidf_lr_f1": 0.9523809523809523,
-      "distilbert_f1": 0.9047619047619048
-    },
-    {
-      "intent": "lost_or_stolen_phone",
-      "tfidf_lr_f1": 0.9873417721518988,
-      "distilbert_f1": 0.9397590361445783
-    },
-    {
-      "intent": "card_acceptance",
-      "tfidf_lr_f1": 0.9230769230769231,
-      "distilbert_f1": 0.88
-    },
-    {
-      "intent": "receiving_money",
-      "tfidf_lr_f1": 0.961038961038961,
-      "distilbert_f1": 0.9230769230769231
-    },
-    {
-      "intent": "reverted_card_payment?",
-      "tfidf_lr_f1": 0.8809523809523809,
-      "distilbert_f1": 0.8470588235294118
-    },
-    {
-      "intent": "fiat_currency_support",
+      "intent": "declined_transfer",
       "tfidf_lr_f1": 0.8767123287671232,
-      "distilbert_f1": 0.8461538461538461
-    },
-    {
-      "intent": "transfer_timing",
-      "tfidf_lr_f1": 0.8947368421052632,
-      "distilbert_f1": 0.8666666666666667
-    },
-    {
-      "intent": "beneficiary_not_allowed",
-      "tfidf_lr_f1": 0.961038961038961,
-      "distilbert_f1": 0.935064935064935
+      "distilbert_cw_f1": 0.8235294117647058
     },
     {
       "intent": "Refund_not_showing_up",
       "tfidf_lr_f1": 0.9743589743589743,
-      "distilbert_f1": 0.9487179487179487
+      "distilbert_cw_f1": 0.925
+    },
+    {
+      "intent": "supported_cards_and_currencies",
+      "tfidf_lr_f1": 0.9523809523809523,
+      "distilbert_cw_f1": 0.9156626506024096
     },
     {
       "intent": "declined_cash_withdrawal",
       "tfidf_lr_f1": 0.891566265060241,
-      "distilbert_f1": 0.8695652173913043
+      "distilbert_cw_f1": 0.8602150537634409
     },
     {
-      "intent": "card_delivery_estimate",
-      "tfidf_lr_f1": 0.9113924050632911,
-      "distilbert_f1": 0.891566265060241
+      "intent": "lost_or_stolen_card",
+      "tfidf_lr_f1": 0.9135802469135802,
+      "distilbert_cw_f1": 0.8837209302325582
     },
     {
-      "intent": "exchange_via_app",
-      "tfidf_lr_f1": 0.8888888888888888,
-      "distilbert_f1": 0.8705882352941177
+      "intent": "reverted_card_payment?",
+      "tfidf_lr_f1": 0.8809523809523809,
+      "distilbert_cw_f1": 0.8536585365853658
+    },
+    {
+      "intent": "verify_my_identity",
+      "tfidf_lr_f1": 0.8461538461538461,
+      "distilbert_cw_f1": 0.8192771084337349
+    },
+    {
+      "intent": "lost_or_stolen_phone",
+      "tfidf_lr_f1": 0.9873417721518988,
+      "distilbert_cw_f1": 0.9629629629629629
+    },
+    {
+      "intent": "direct_debit_payment_not_recognised",
+      "tfidf_lr_f1": 0.9090909090909091,
+      "distilbert_cw_f1": 0.8918918918918919
+    },
+    {
+      "intent": "card_payment_not_recognised",
+      "tfidf_lr_f1": 0.8717948717948718,
+      "distilbert_cw_f1": 0.8571428571428571
+    },
+    {
+      "intent": "transfer_into_account",
+      "tfidf_lr_f1": 0.8860759493670886,
+      "distilbert_cw_f1": 0.8717948717948718
+    },
+    {
+      "intent": "beneficiary_not_allowed",
+      "tfidf_lr_f1": 0.961038961038961,
+      "distilbert_cw_f1": 0.9473684210526315
     },
     {
       "intent": "top_up_by_cash_or_cheque",
       "tfidf_lr_f1": 0.95,
-      "distilbert_f1": 0.935064935064935
+      "distilbert_cw_f1": 0.9367088607594937
     },
     {
       "intent": "top_up_by_card_charge",
       "tfidf_lr_f1": 0.9629629629629629,
-      "distilbert_f1": 0.95
+      "distilbert_cw_f1": 0.95
+    },
+    {
+      "intent": "fiat_currency_support",
+      "tfidf_lr_f1": 0.8767123287671232,
+      "distilbert_cw_f1": 0.8641975308641975
     },
     {
       "intent": "age_limit",
       "tfidf_lr_f1": 0.9876543209876543,
-      "distilbert_f1": 0.975609756097561
-    },
-    {
-      "intent": "transfer_not_received_by_recipient",
-      "tfidf_lr_f1": 0.8433734939759037,
-      "distilbert_f1": 0.8314606741573034
-    },
-    {
-      "intent": "card_linking",
-      "tfidf_lr_f1": 0.9629629629629629,
-      "distilbert_f1": 0.9512195121951219
+      "distilbert_cw_f1": 0.975609756097561
     },
     {
       "intent": "country_support",
       "tfidf_lr_f1": 0.9629629629629629,
-      "distilbert_f1": 0.9512195121951219
-    },
-    {
-      "intent": "transfer_fee_charged",
-      "tfidf_lr_f1": 0.9367088607594937,
-      "distilbert_f1": 0.925
+      "distilbert_cw_f1": 0.9512195121951219
     },
     {
       "intent": "change_pin",
       "tfidf_lr_f1": 0.9743589743589743,
-      "distilbert_f1": 0.963855421686747
+      "distilbert_cw_f1": 0.9629629629629629
     },
     {
-      "intent": "pending_card_payment",
-      "tfidf_lr_f1": 0.9135802469135802,
-      "distilbert_f1": 0.9066666666666666
+      "intent": "exchange_rate",
+      "tfidf_lr_f1": 0.9382716049382716,
+      "distilbert_cw_f1": 0.9285714285714286
     },
     {
-      "intent": "getting_virtual_card",
-      "tfidf_lr_f1": 0.8735632183908046,
-      "distilbert_f1": 0.8666666666666667
-    },
-    {
-      "intent": "card_swallowed",
-      "tfidf_lr_f1": 0.9487179487179487,
-      "distilbert_f1": 0.9473684210526315
+      "intent": "transfer_timing",
+      "tfidf_lr_f1": 0.8947368421052632,
+      "distilbert_cw_f1": 0.8941176470588236
     }
   ],
   "by_length": {
@@ -329,6 +299,38 @@
         "n": 140,
         "accuracy": 0.9142857142857143,
         "macro_f1": 0.8832432015868549
+      }
+    ],
+    "distilbert_cw": [
+      {
+        "words": "1-5",
+        "n": 278,
+        "accuracy": 0.9244604316546763,
+        "macro_f1": 0.8501685824879802
+      },
+      {
+        "words": "6-10",
+        "n": 1643,
+        "accuracy": 0.9251369446135118,
+        "macro_f1": 0.9218814847470681
+      },
+      {
+        "words": "11-15",
+        "n": 753,
+        "accuracy": 0.9335989375830013,
+        "macro_f1": 0.9181322257394797
+      },
+      {
+        "words": "16-25",
+        "n": 266,
+        "accuracy": 0.9210526315789473,
+        "macro_f1": 0.8925128622357471
+      },
+      {
+        "words": ">25",
+        "n": 140,
+        "accuracy": 0.8928571428571429,
+        "macro_f1": 0.8667611542224546
       }
     ]
   },
@@ -443,125 +445,183 @@
         "predicted": "unable_to_verify_identity",
         "count": 4
       }
+    ],
+    "distilbert_cw": [
+      {
+        "true": "why_verify_identity",
+        "predicted": "verify_my_identity",
+        "count": 8
+      },
+      {
+        "true": "declined_transfer",
+        "predicted": "declined_card_payment",
+        "count": 6
+      },
+      {
+        "true": "card_arrival",
+        "predicted": "card_delivery_estimate",
+        "count": 5
+      },
+      {
+        "true": "get_disposable_virtual_card",
+        "predicted": "getting_virtual_card",
+        "count": 5
+      },
+      {
+        "true": "verify_my_identity",
+        "predicted": "why_verify_identity",
+        "count": 5
+      },
+      {
+        "true": "reverted_card_payment?",
+        "predicted": "declined_card_payment",
+        "count": 4
+      },
+      {
+        "true": "balance_not_updated_after_bank_transfer",
+        "predicted": "transfer_timing",
+        "count": 4
+      },
+      {
+        "true": "fiat_currency_support",
+        "predicted": "exchange_via_app",
+        "count": 3
+      },
+      {
+        "true": "exchange_via_app",
+        "predicted": "fiat_currency_support",
+        "count": 3
+      },
+      {
+        "true": "wrong_amount_of_cash_received",
+        "predicted": "declined_cash_withdrawal",
+        "count": 3
+      }
     ]
   },
   "agreement": {
-    "both_right": 2709,
-    "only_baseline_right": 101,
-    "only_main_right": 108,
-    "both_wrong": 162
+    "both_right": 2731,
+    "only_baseline_right": 79,
+    "only_main_right": 119,
+    "both_wrong": 151
   },
   "bootstrap": {
-    "diff": 0.0018837917160734463,
-    "ci_low": -0.007750206968061016,
-    "ci_high": 0.011511553445728708,
-    "p_b_not_better": 0.339
+    "diff": 0.012986562260363432,
+    "ci_low": 0.004025317761345077,
+    "ci_high": 0.022083258300770417,
+    "p_b_not_better": 0.001
+  },
+  "variant_bootstrap": {
+    "diff": 0.011102770544289986,
+    "ci_low": 0.00651009724855304,
+    "ci_high": 0.01665616171558959,
+    "p_b_not_better": 0.0
   },
   "examples": [
     {
-      "text": "How do I know when my card will arrive?",
+      "text": "How long does a card delivery take?",
       "true": "card_arrival",
       "predicted": "card_delivery_estimate",
-      "confidence": 0.9170929789543152,
-      "words": 9
+      "confidence": 0.6500492691993713,
+      "words": 7
     },
     {
-      "text": "Where did this fee come from?",
-      "true": "extra_charge_on_statement",
+      "text": "Why am I being charged more ?",
+      "true": "card_payment_wrong_exchange_rate",
       "predicted": "card_payment_fee_charged",
-      "confidence": 0.7787829041481018,
+      "confidence": 0.7972210049629211,
+      "words": 7
+    },
+    {
+      "text": "Do you offer additional currency options?",
+      "true": "fiat_currency_support",
+      "predicted": "exchange_via_app",
+      "confidence": 0.7367668747901917,
       "words": 6
     },
     {
-      "text": "What countries can I travel to and have access to their currencies?",
-      "true": "fiat_currency_support",
-      "predicted": "country_support",
-      "confidence": 0.8789343237876892,
-      "words": 12
-    },
-    {
-      "text": "I would like to refill my account using SWIFT.",
+      "text": "Will a transfer incur a fee?",
       "true": "top_up_by_bank_transfer_charge",
-      "predicted": "request_refund",
-      "confidence": 0.6981780529022217,
-      "words": 9
+      "predicted": "transfer_fee_charged",
+      "confidence": 0.8619632124900818,
+      "words": 6
     },
     {
       "text": "Can I get a copy of the card by email?",
       "true": "getting_virtual_card",
       "predicted": "card_linking",
-      "confidence": 0.5168370008468628,
+      "confidence": 0.5496832728385925,
       "words": 10
     },
     {
-      "text": "The app wouldn't accept my top up.",
+      "text": "I believe my money did not go through with my top up, was there a problem on your end?",
       "true": "top_up_reverted",
       "predicted": "top_up_failed",
-      "confidence": 0.8652821779251099,
-      "words": 7
+      "confidence": 0.8995031714439392,
+      "words": 19
     },
     {
-      "text": "How do I freeze my card using the app?",
+      "text": "How do I freeze my account?",
       "true": "compromised_card",
-      "predicted": "lost_or_stolen_phone",
-      "confidence": 0.30876773595809937,
-      "words": 9
+      "predicted": "terminate_account",
+      "confidence": 0.8217816352844238,
+      "words": 6
     },
     {
-      "text": "Is there places where I can't withdraw money?",
-      "true": "atm_support",
-      "predicted": "declined_cash_withdrawal",
-      "confidence": 0.5159143805503845,
-      "words": 8
+      "text": "what is this charge on my account",
+      "true": "direct_debit_payment_not_recognised",
+      "predicted": "card_payment_not_recognised",
+      "confidence": 0.7619662880897522,
+      "words": 7
     },
     {
       "text": "I was attempting to purchase a golf club off eBay yesterday, but my credit card was declined. I tried multiple times, and again this morning. Can you check into my card please?",
       "true": "declined_transfer",
       "predicted": "declined_card_payment",
-      "confidence": 0.5949472188949585,
+      "confidence": 0.5603189468383789,
       "words": 32
     },
     {
-      "text": "I bought something and returned it and the money from the return isn't in my account.",
-      "true": "Refund_not_showing_up",
-      "predicted": "reverted_card_payment?",
-      "confidence": 0.6927651166915894,
-      "words": 16
+      "text": "I would like to know why my payment is still pending, can you help?",
+      "true": "pending_transfer",
+      "predicted": "pending_card_payment",
+      "confidence": 0.980148434638977,
+      "words": 14
     },
     {
-      "text": "When will the transfer go through?",
-      "true": "pending_transfer",
-      "predicted": "transfer_not_received_by_recipient",
-      "confidence": 0.3690628409385681,
-      "words": 6
+      "text": "Is a non-electronic card available as well",
+      "true": "order_physical_card",
+      "predicted": "virtual_card_not_working",
+      "confidence": 0.2723323106765747,
+      "words": 7
     },
     {
       "text": "How much does it cost in fees to use your card?",
       "true": "order_physical_card",
       "predicted": "card_payment_fee_charged",
-      "confidence": 0.9432222843170166,
+      "confidence": 0.9120808243751526,
       "words": 11
     },
     {
-      "text": "can I have a non virtual card?",
-      "true": "order_physical_card",
-      "predicted": "getting_virtual_card",
-      "confidence": 0.862096905708313,
-      "words": 7
-    },
-    {
-      "text": "How long does a UK transfer take?",
+      "text": "When will my transfer be available in my account.",
       "true": "balance_not_updated_after_bank_transfer",
       "predicted": "transfer_timing",
-      "confidence": 0.9174289703369141,
-      "words": 7
+      "confidence": 0.9137091040611267,
+      "words": 9
     },
     {
       "text": "What is needed to prove my identity?",
       "true": "verify_my_identity",
       "predicted": "unable_to_verify_identity",
-      "confidence": 0.9469613432884216,
+      "confidence": 0.9637589454650879,
       "words": 7
+    },
+    {
+      "text": "Is there any way to verify who I am?",
+      "true": "verify_my_identity",
+      "predicted": "why_verify_identity",
+      "confidence": 0.6774381399154663,
+      "words": 9
     }
   ]
 }

@@ -8,7 +8,7 @@ import pytest
 from textclf.baselines import fit_majority, fit_tfidf_lr
 from textclf.bert import class_weights, linear_warmup_lambda
 from textclf.config import load_config
-from textclf.experiment import run_experiment
+from textclf.experiment import error_analysis, error_markdown, run_experiment
 from textclf.latency import measure
 from textclf.utils import read_jsonl
 
@@ -66,3 +66,13 @@ def test_end_to_end_resumable(tmp_path: Path, splits) -> None:
     assert "Banking77" in card and "Gain over the TF-IDF baseline" not in card  # no BERT -> no comparison line
     run_experiment(cfg, splits)  # second call skips everything
     assert len(read_jsonl(out / "results.jsonl")) == 4
+
+
+def test_variant_bootstrap_needs_a_second_comparison(splits) -> None:
+    """With only the two DistilBERT variants there is one comparison, so it must not be printed twice."""
+    cfg = load_config(None, ["models=[distilbert, distilbert_cw]", "n_bootstrap=20"])
+    probs = np.random.default_rng(0).random((len(splits.test), len(splits.labels))).astype(np.float32)
+    ea = error_analysis(splits, {"distilbert": probs, "distilbert_cw": probs}, cfg, seed=0)
+    assert ea["main"] == "distilbert_cw" and ea["baseline"] == "distilbert"
+    assert "bootstrap" in ea and "variant_bootstrap" not in ea
+    assert error_markdown(ea).count("**Paired bootstrap**") == 1
