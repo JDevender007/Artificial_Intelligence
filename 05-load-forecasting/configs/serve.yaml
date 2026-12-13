@@ -1,0 +1,9 @@
+# Serving policy for the load forecaster. The model is SARIMA — the strongest classical row in the
+# committed backtest and the only one that can be refitted from the request history alone.
+experiment: configs/household_power.yaml
+
+# How many walk-forward origins the served artifact is measured on. The full report uses 329; this
+# is a subset so the export stays under a couple of minutes, and the subset numbers are labelled
+# as such in metrics.json. The committed 329-origin numbers are copied in alongside, unedited.
+n_origins: 30
+out: artifacts

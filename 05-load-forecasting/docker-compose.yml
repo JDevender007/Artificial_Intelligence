@@ -1,0 +1,15 @@
+# Local deployment. Build the artifact first (reads the 19.7 MB UCI zip; ~5 min because the served
+# path refits SARIMA once per scoring origin):
+#   python scripts/export_model.py --config configs/serve.yaml
+services:
+  api:
+    build: .
+    image: load-forecasting:local
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_ARTIFACT: /app/artifacts/model.joblib
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"

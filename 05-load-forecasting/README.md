@@ -138,6 +138,43 @@ The run is resumable: finished (model, seed) pairs in `results.jsonl` are skippe
 
 The full run completed with these versions; full list: `reports/kaggle_cpu/versions.json`.
 
+## E2. Serving
+
+`tsforecast.api` serves the 24-hour forecast. It ships **SARIMA**, the strongest classical row and
+the only model that needs no checkpoint — it is refitted from the request's own history:
+
+```bash
+pip install -r requirements-serve.txt
+python scripts/export_model.py --config configs/serve.yaml    # artifacts/model.joblib (~5 min)
+uvicorn tsforecast.api:app --port 8000
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process is alive — never forecasts, so a 2-second fit cannot trip a liveness probe |
+| `GET /ready` | 200 with the model version once the artifact loads, 503 with the reason otherwise |
+| `GET /model` | spec (window, horizon, orders), both metric sets, dataset SHA-256 |
+| `POST /predict` | `{"histories": [[...672+ hourly kW...]], "horizon": 24}` → forecast, empirical 80% interval, seasonal-naive reference |
+
+Decisions worth knowing about:
+
+- **A spec, not a checkpoint.** SARIMA's parameters are re-estimated per request, so the artifact
+  is 2 kB of configuration plus measured numbers. That is why this is the served model: a clean
+  checkout can rebuild it, which is not true of the LSTM/Transformer weights.
+- **The interval is measured, not assumed.** The 80% band is the 10th/90th percentile of
+  `y − ŷ` per horizon step on the scoring origins, stored in the artifact. If an artifact has no
+  quantiles the response says `"interval_80": null` and why.
+- **Two metric sets, never mixed.** The served path was measured on the first **30 test origins
+  (January 2010)**: MAE 0.5393, MASE 0.7883, no fallbacks. The committed 329-origin rows (SARIMA
+  0.4462) are copied in unedited. January is the harder month and the served path refits every
+  origin, so the subset number is higher by construction — the model card says so.
+- **The neural models are not beaten here.** Transformer MAE is 0.4369, 0.0093 lower, and the
+  paired bootstrap over days spans zero; the seed-averaged transformer does clear zero by 0.0185.
+  Serving torch for that difference was not worth the image, and the card documents the trade.
+
+Operating notes are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md); the interval semantics and the
+out-of-scope list are in [`MODEL_CARD.md`](MODEL_CARD.md).
+
 ## F. Results (walk-forward test, 329 days × 24 h)
 
 | model | MAE (kW) | RMSE (kW) | MASE | seeds |

@@ -1,24 +1,50 @@
 name: p5-ci
+
 on:
   push:
     branches: [main]
     paths: ["05-load-forecasting/**", ".github/workflows/p5-ci.yml"]
   pull_request:
     paths: ["05-load-forecasting/**", ".github/workflows/p5-ci.yml"]
+
+defaults:
+  run:
+    working-directory: 05-load-forecasting
+
 jobs:
-  test:
+  lint-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 05-load-forecasting
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: 05-load-forecasting/requirements*.txt
-      - run: pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -r requirements-ci.txt && pip install -e . --no-deps
-      - run: ruff check .
-      - run: pytest -q
+      # torch is needed by models_nn, which the existing tests import on CPU.
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-ci.txt
+          pip install -e . --no-deps
+      - name: Lint
+        run: ruff check .
+      # Types on the serving path only: history validation and interval maths are where a silent
+      # error turns into a wrong forecast, and both are fully annotated.
+      - name: Types (serving path)
+        run: mypy src/tsforecast/serving.py src/tsforecast/api.py --ignore-missing-imports
+      # No-decrease gate at today's measured coverage (93%). One test makes a genuine SARIMA fit;
+      # the rest stub it, so the suite stays around half a minute.
+      - name: Tests (synthetic history, no download) with coverage gate
+        run: pytest --cov=tsforecast --cov-report=term-missing --cov-fail-under=90
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The served image is torch-free; this also proves statsmodels imports without the dataset.
+      - name: Build image
+        run: docker build -t load-forecasting:ci .
+      - name: Import check inside the image
+        run: docker run --rm load-forecasting:ci python -c "import tsforecast.api; print('ok')"
