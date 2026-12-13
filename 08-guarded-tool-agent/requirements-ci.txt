@@ -1,3 +1,5 @@
-# CPU-only CI: the tests use the scripted oracle LLM, so no torch / transformers are installed.
+# CPU-only CI: the tests use the scripted oracle LLM and the synthetic world, so torch / transformers are
+# never installed. requirements.txt adds pandas + pyyaml for the batch evaluation and the config loader.
 -r requirements.txt
+-r requirements-serve.txt
 -r requirements-dev.txt

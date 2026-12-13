@@ -1,0 +1,11 @@
+# Serving artifact: the deterministic synthetic world plus the conformance metrics.
+# Build it with:  python scripts/export_model.py --config configs/serve.yaml
+name: serve
+output_dir: artifacts
+world_seed: 0
+
+# The committed ablation this artifact copies into metrics.json: the one pair of runs that differs only in
+# whether toolagent.guardrails runs (agent_noguard has guardrails=False, agent_full guardrails=True).
+committed_results: reports/kaggle_t4/eval/results.json
+committed_model: qwen7b_nf4
+committed_agents: [agent_noguard, agent_full]

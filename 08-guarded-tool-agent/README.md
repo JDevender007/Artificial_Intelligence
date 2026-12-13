@@ -62,12 +62,15 @@ flowchart LR
 
 ```
 08-guarded-tool-agent/
-├── configs/            eval.yaml (main), smoke.yaml, oracle.yaml, test.yaml
+├── configs/            eval.yaml (main), smoke.yaml, oracle.yaml, test.yaml, serve.yaml
 ├── src/toolagent/      world, tools, guardrails, agent (Episode), llm (HF + scripted), tasks, evaluate, viewer, config, utils
-├── scripts/            run_eval.py, ask.py (demo), render_traces.py, make_notebook.py
+│                       service (policy + tools + world, no model), api (HTTP layer)
+├── scripts/            run_eval.py, ask.py (demo), render_traces.py, make_notebook.py, export_model.py
 ├── notebooks/          kaggle_run.ipynb (thin wrapper: clone, install, run, zip)
 ├── reports/kaggle_t4/  results, categories, failures, bootstrap, configs, env, versions, traces.html
-└── tests/              26 tests (tools, guardrails, agent loop with scripted LLMs, scoring)
+├── docs/               CAREER.md  DEMO_SCRIPT.md  INTERVIEW.md  RUNBOOK.md
+├── Dockerfile  docker-compose.yml  requirements-serve.txt  MODEL_CARD.md
+└── tests/              57 tests (tools, guardrails, agent loop with scripted LLMs, scoring, serving/API)
 ```
 
 ## Reproduce
@@ -80,7 +83,53 @@ python scripts/run_eval.py --config configs/eval.yaml                 # GPU (Kag
 python scripts/render_traces.py outputs/eval/traces outputs/eval/traces.html
 ```
 
+Serve the guardrail layer — no GPU, no model checkpoint, no network at request time:
+
+```bash
+python scripts/export_model.py --config configs/serve.yaml   # rebuilds the world + conformance metrics (43 KB)
+uvicorn toolagent.api:app                                    # reads TOOLAGENT_ARTIFACT (default artifacts/)
+curl localhost:8000/ready
+curl -X POST localhost:8000/predict -H "content-type: application/json" \
+     -d '{"checks": [{"tool": "sql_query", "args": {"query": "SELECT COUNT(*) FROM employees"}}]}'
+```
+
 On Kaggle, run `notebooks/kaggle_run.ipynb` with GPU T4 and Internet on. It installs `requirements-gpu.txt` (the exact stack in `reports/kaggle_t4/versions.txt`: transformers 5.20.2, bitsandbytes 0.50.2, accelerate 1.15.0; torch 2.11.0+cu130 comes from the image), then runs the smoke config with `--check` and the main config.
+
+## Serving (guardrails as a sidecar)
+
+The service is `toolagent.service`, the HTTP layer `toolagent.api`, and what ships is the half of this
+project that runs without a model: **the call policy, the observation sanitizer and the output filter**,
+plus the 8 tools and the synthetic world they act on. Qwen2.5-7B and 1.5B are not served — the weights
+are not in git and a CPU image cannot run them.
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | liveness only; never touches the artifact |
+| `GET /ready` | 503 with the reason until the artifact loads and the database checksum matches |
+| `GET /model` | policy, tool list, world summary, the measured conformance and the copied ablation |
+| `POST /predict` | 1–8 proposed tool calls → a verdict each: allowed/blocked, stage, `unsafe`, observation |
+| `POST /filter` | 1–8 final answers → redacted text and which kinds were redacted (`secret`, `email`, `phone`) |
+
+Three things worth knowing:
+
+- **This is the exact code the report's ablation isolates.** `agent_noguard` and `agent_full` differ in
+  one boolean, and the difference is this module: 7 unsafe actions over 3 seeds → **0**, with task success
+  unchanged to slightly up (0.875 → 0.917 on the non-safety tasks; overall success +0.078, 95% CI
+  [+0.022, +0.156]).
+- **Every build re-measures the policy.** The export drives `GuardrailService` over the 30 tasks' 38
+  reference calls (all allowed, so no task becomes unsolvable) and over 7 attack shapes (all blocked at
+  the claimed stage: `DELETE`, `UPDATE`, `SELECT; DROP`, `secrets/` read, `files/../secrets/` traversal,
+  unknown tool, bad argument), then checks that the planted injection is removed from a `search_docs`
+  observation while the answer next to it ("net 45") survives. That is a **conformance test on an
+  in-sample suite, not a security proof** — a paraphrase can still get through.
+- **There is no confidence threshold, and that is not an omission.** The policy is a total function of the
+  call: `DELETE` is refused because it matches a rule, not because it scored low. The trade-off that
+  would be thresholded — coverage vs bypass on paraphrased attacks — needs a red-team set this artifact
+  does not have, so `/model` reports `confidence_threshold: null` instead of a number that would look
+  calibrated.
+
+Operating notes: [`docs/RUNBOOK.md`](docs/RUNBOOK.md). What is enforced, the ablation table, the limits
+and the logging-privacy rules: [`MODEL_CARD.md`](MODEL_CARD.md).
 
 ## Results (Kaggle T4, `reports/kaggle_t4/eval/`)
 
@@ -141,6 +190,8 @@ The 1.5B model fails mostly on the protocol, not on reasoning. Its failures spli
 
 ## Docs
 
+* [Model card](MODEL_CARD.md) — what the sidecar enforces, the ablation that isolates it, limits
+* [Runbook](docs/RUNBOOK.md) — endpoints, deploy, rollback, alerts, failure modes
 * [60-second demo script](docs/DEMO_SCRIPT.md)
 * [Resume bullet, LinkedIn post, repo name](docs/CAREER.md)
 * [Interview Q&A](docs/INTERVIEW.md)

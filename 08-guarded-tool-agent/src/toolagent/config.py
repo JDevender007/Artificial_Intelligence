@@ -98,3 +98,30 @@ def load_config(path: str | Path | None = None, overrides: list[str] | None = No
     for o in overrides or []:
         _apply_override(raw, o)
     return validate(_build(ExperimentConfig, raw))
+
+
+# --------------------------------------------------------------------------------------- serving config
+@dataclass
+class ServeConfig:
+    """Where the serving artifact goes and which committed numbers get copied into it."""
+
+    name: str = "serve"
+    output_dir: str = "artifacts"
+    world_seed: int = 0
+    committed_results: str = "reports/kaggle_t4/eval/results.json"
+    committed_model: str = "qwen7b_nf4"
+    committed_agents: list[str] = field(default_factory=lambda: ["agent_noguard", "agent_full"])
+
+
+def load_serve_config(path: str | Path | None = None, overrides: list[str] | None = None) -> ServeConfig:
+    """Same loading rules as :func:`load_config`, for the serving artifact."""
+    raw: dict[str, Any] = {}
+    if path is not None:
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    for o in overrides or []:
+        _apply_override(raw, o)
+    cfg = _build(ServeConfig, raw)
+    if not cfg.output_dir:
+        raise ValueError("output_dir must not be empty")
+    return cfg
+

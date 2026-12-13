@@ -1,0 +1,9 @@
+# Serving pins for the guardrail sidecar. The model is not served, so there is no torch, no transformers
+# and no dataset. numpy is the only science dependency in the import chain (toolagent.tools); pandas and
+# pyyaml belong to the batch evaluation (toolagent.evaluate / config) and stay in requirements.txt.
+# httpx is what fastapi's TestClient uses; it is not imported by the request path.
+numpy==2.1.3
+fastapi==0.139.1
+uvicorn==0.51.0
+pydantic==2.13.4
+httpx==0.28.1

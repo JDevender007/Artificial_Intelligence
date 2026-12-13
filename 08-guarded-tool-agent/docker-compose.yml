@@ -1,0 +1,15 @@
+# Local deployment. Build the artifact first (a few seconds; no downloads, the world is generated):
+#   python scripts/export_model.py --config configs/serve.yaml
+services:
+  api:
+    build: .
+    image: guarded-tool-agent:local
+    ports:
+      - "8000:8000"
+    environment:
+      TOOLAGENT_ARTIFACT: /app/artifacts
+      LOG_LEVEL: INFO
+    volumes:
+      # Read-only, and the database is copied into memory per check: the mounted world is never written.
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"

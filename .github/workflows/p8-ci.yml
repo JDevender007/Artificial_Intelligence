@@ -1,23 +1,64 @@
 name: p8-ci
+
 on:
   push:
     branches: [main]
     paths: ["08-guarded-tool-agent/**", ".github/workflows/p8-ci.yml"]
   pull_request:
     paths: ["08-guarded-tool-agent/**", ".github/workflows/p8-ci.yml"]
+
+defaults:
+  run:
+    working-directory: 08-guarded-tool-agent
+
 jobs:
-  test:
+  lint-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 08-guarded-tool-agent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: 08-guarded-tool-agent/requirements*.txt
-      - run: pip install -r requirements-ci.txt && pip install -e . --no-deps
-      - run: ruff check .
-      - run: pytest -q
+      # No torch: the tests use the scripted oracle LLM and build the synthetic world for real.
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-ci.txt
+          pip install -e . --no-deps
+      - name: Lint
+        run: ruff check .
+      # Types on the serving path only: these two files are what a deployment runs, and they are fully
+      # annotated. agent.py/evaluate.py/llm.py are not held to that standard.
+      - name: Types (serving path)
+        run: mypy src/toolagent/service.py src/toolagent/api.py --ignore-missing-imports
+      # No-decrease gate at today's measured coverage (90% repo-wide; toolagent.llm is 42% by design
+      # because the HF backend needs torch + a GPU, and the serving path itself is 95%).
+      - name: Tests with coverage gate
+        run: pytest --cov=toolagent --cov-report=term-missing --cov-fail-under=88
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t guarded-tool-agent:ci .
+      # Proves the package imports with no artifact present.
+      - name: Import check inside the image
+        run: docker run --rm guarded-tool-agent:ci python -c "import toolagent.api; print('ok')"
+      # Liveness must answer without an artifact; readiness and prediction must refuse with a reason.
+      - name: Health 200, ready 503, predict 503 with no artifact
+        run: |
+          docker run -d --name guard -p 8000:8000 guarded-tool-agent:ci
+          sleep 10
+          health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health)
+          ready=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)
+          predict=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/predict \
+            -H 'content-type: application/json' -d '{"checks":[{"tool":"calculator","args":{"expression":"1+1"}}]}')
+          echo "health=$health ready=$ready predict=$predict"
+          docker logs guard
+          test "$health" = "200"
+          test "$ready" = "503"
+          test "$predict" = "503"
+          docker rm -f guard
