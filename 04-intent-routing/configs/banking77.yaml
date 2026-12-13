@@ -7,6 +7,21 @@
 # Verdict: both held, so distilbert_cw is the shipped headline - 0.9256 +- 0.0022 against 0.9213 +- 0.0063 over
 # 3 seeds, paired bootstrap +0.0111, 95% CI [+0.0065, +0.0167]. distilbert stays in the list as the control.
 # The per-seed gains (+0.0111/+0.0009/+0.0007) are uneven, so the README quotes them next to the mean.
+#
+# blend_50_50 is the second lever on this project, fixed before its numbers were read. It is an offline rule over
+# the predictions the run already saved (preds/<model>_s<seed>.npy): average the tfidf_lr and distilbert_cw
+# probability vectors within a seed, 0.5/0.5, and take the argmax. No parameter is tuned and no model is retrained;
+# the weight is fixed at 0.5 so that nothing can be selected on the test set. The error analysis motivates it: the
+# two families disagree on 198 test messages while differing by only 40 in net correct.
+# Adopted only if ALL THREE hold against the shipped distilbert_cw (0.9256 +- 0.0022):
+#   1. the 3-seed mean test macro-F1 is higher;
+#   2. the seed-0 row-level paired bootstrap of (blend - distilbert_cw) excludes 0;
+#   3. it wins on at least 2 of the 3 seeds - added after distilbert_cw showed one seed carrying its own mean.
+# Otherwise 0.9256 +- 0.0022 stays as the headline and the blend is archived as a negative in docs/ACCURACY_SWEEP.md.
+# Verdict: all three held - blend 0.9341 +- 0.0018 against distilbert_cw 0.9256 +- 0.0022, +0.0066/+0.0080/+0.0111
+# per seed, seed-0 bootstrap +0.0066 with 95% CI [+0.0020, +0.0119]. ADOPTED as the best-accuracy option; the ECE
+# cost (0.0572 against 0.0215) and the additive serving cost are in reports/kaggle_t4/ensemble.md, and distilbert_cw
+# stays the recommendation whenever the confidence score drives the human hand-off.
 name: banking77
 output_dir: outputs/banking77
 seeds: [0, 1, 2]

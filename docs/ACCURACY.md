@@ -22,7 +22,7 @@ Two conventions:
 | 01 | [credit-risk-scoring](../01-credit-risk-scoring/) | tabular binary classification | PR-AUC ↑ | logreg_tuned **0.4957 ± 0.0003** | lightgbm_tuned | **0.5628 ± 0.0018** | 6,000 rows, 22.1% positive | 3 |
 | 02 | [vision-from-scratch](../02-vision-from-scratch/) | image classification | test accuracy ↑ | linear probe 0.3266 (CIFAR-10) / 0.8502 (MNIST) | CNN from scratch / pretrained ResNet-18 | **0.9068 ± 0.0013** (CIFAR-10 scratch) · **0.9613 ± 0.0017** (ResNet-18) · **0.9963 ± 0.0004** (MNIST) | official 10,000-image test split | 3 |
 | 03 | [ppe-safety-vision](../03-ppe-safety-vision/) | object detection | mAP50-95 ↑ | scratch_n **0.227 ± 0.008** | yolo26s, pretrained | **0.595 ± 0.001** | 200 images, 2,961 boxes | 3 |
-| 04 | [intent-routing](../04-intent-routing/) | text classification | macro-F1 ↑ | tfidf_lr **0.913 ± 0.000** | DistilBERT, inverse-frequency class weights | **0.926 ± 0.002** | 3,080 Banking77 messages | 3 |
+| 04 | [intent-routing](../04-intent-routing/) | text classification | macro-F1 ↑ | tfidf_lr **0.913 ± 0.000** | class-weighted DistilBERT, then a 50/50 blend with TF-IDF | **0.9341 ± 0.0018** | 3,080 Banking77 messages | 3 |
 | 05 | [load-forecasting](../05-load-forecasting/) | 24 h-ahead regression | MAE (kW) ↓ | seasonal_naive **0.5541** | transformer | **0.4369 ± 0.0000** | 329 origins × 24 h walk-forward | 3 |
 | 06 | [two-tower-recsys](../06-two-tower-recsys/) | top-k ranking | recall@10 ↑ | popularity **0.057 ± 0.000** · bpr_mf **0.057 ± 0.002** | `two_tower_pp` (prior weight on val) | **0.062 ± 0.004** | 1,188 users, temporal split | 3 |
 | 07 | [openbook-qa](../07-openbook-qa/) | extractive QA | token F1 ↑ | prompted, no retrieval **0.302** · plain RAG 0.257 | QLoRA `rag_ft` | **0.735 ± 0.008** | 1,000 SQuAD 2.0 questions, 53% unanswerable | 3 |
@@ -35,6 +35,7 @@ Sources: `01-credit-risk-scoring/reports/results.md`,
 `02-vision-from-scratch/reports/kaggle_t4/results.md`,
 `03-ppe-safety-vision/reports/kaggle_t4/results.md`,
 `04-intent-routing/reports/kaggle_t4/results.md`,
+`04-intent-routing/reports/kaggle_t4/ensemble.md`,
 `05-load-forecasting/reports/kaggle_cpu/results.md`,
 `06-two-tower-recsys/reports/kaggle_t4/results.md`,
 `07-openbook-qa/reports/kaggle_t4/squad/results.md`,
@@ -54,12 +55,15 @@ Sources: `01-credit-risk-scoring/reports/results.md`,
 **Two wins come with a stated cost:**
 
 - **04** — the class-weighted DistilBERT is at 0.926 ± 0.002 macro-F1 against
-  0.913 for TF-IDF, and its seed-0 paired bootstrap excludes zero (+0.0130,
-  95% CI [+0.0040, +0.0221]). Both costs are stated beside it: on the same
-  4-core CPU it takes 3.2× as long per request (30 vs 9.4 ms) and a thirtieth of
-  the batch throughput, and most of the +0.004 over the unweighted model came
-  from one seed (+0.0111 / +0.0009 / +0.0007), so the spread narrowing from
-  ±0.006 to ±0.002 is part of the result rather than a footnote.
+  0.913 for TF-IDF, its seed-0 paired bootstrap excludes zero (+0.0130,
+  95% CI [+0.0040, +0.0221]), and a pre-registered 50/50 blend of the two
+  families takes it to 0.9341 ± 0.0018. Three costs are stated beside that
+  number: the blend's calibration error is 0.057 against 0.021 for the weighted
+  model alone, it runs both models (about 40 ms per CPU request against 9.4 for
+  TF-IDF), and most of the weighting's own +0.004 came from one seed
+  (+0.0111 / +0.0009 / +0.0007), so the spread narrowing from ±0.006 to ±0.002
+  is part of the result rather than a footnote. The blend is the one that wins on
+  every seed (+0.0066 / +0.0080 / +0.0111).
 - **06** — the two-tower plus a popularity prior whose weight is chosen on the
   validation period is the best row on recall@10 (0.062 vs 0.057 for both
   baselines) and on recall@20 (0.105 vs 0.097 for BPR-MF), with a paired
@@ -95,7 +99,7 @@ the current report files carry them.
 | project | before | after | change |
 |---|---|---|---|
 | 02 | ResNet-18 0.9535 ± 0.0011 | **0.9613 ± 0.0017** | 128 → 224 px, batch 64 |
-| 04 | macro-F1 0.9213 ± 0.0063 | **0.9256 ± 0.0022** | inverse-frequency class weights |
+| 04 | macro-F1 0.9213 ± 0.0063 | **0.9341 ± 0.0018** | inverse-frequency class weights, then a 50/50 blend with TF-IDF |
 | 07 | F1 0.719 ± 0.011 | **0.735 ± 0.008** | 3,000 → 6,000 SFT questions |
 | 09 | FID 57.8 ± 4.0 / KID 19.9 ± 3.2 | **54.956 ± 0.212 / 18.100 ± 1.313** | LoRA rank 8 → 16 |
 
@@ -107,6 +111,16 @@ P04's gain is unevenly distributed: the three paired differences are +0.0111 /
 +0.0009 / +0.0007, so the mean +0.0042 is carried by the seed where the unweighted
 model was worst, and a 3-seed t-test is about 1.2. The row-level CI in its report
 covers the test sample, not the seed draw. The README quotes both.
+
+P04 then got a second lever, which is the one behind its new headline: a 0.5/0.5
+average of the TF-IDF and class-weighted-DistilBERT probabilities, with the weight
+and a three-condition rule fixed before the blend's numbers existed. It reached
+0.9341 ± 0.0018 (+0.0086 over the weighted model, +0.0066 / +0.0080 / +0.0111 per
+seed, bootstrap 95% CI [+0.0020, +0.0119]) without retraining anything, because
+the blend is a function of the prediction matrices the run had already saved. Its
+cost is calibration: ECE 0.0572 against 0.0215, since averaging a calibrated model
+with an over-confident one gives miscalibrated probabilities. That is why the page
+quotes the blend for accuracy and the single model for confidence.
 
 P09's gain came with a cost that belongs next to it: `mem_frac_ge_095` rose from
 0.432 to 0.542 and CLIP score fell from 33.29 to 33.03.

@@ -3,12 +3,12 @@
 The README is a summary of ``reports/kaggle_t4/`` and is the file people actually read, so it is the one
 that drifts silently. This script parses the markdown tables in both places and compares numbers, not
 prose: every cell of the README's results table and every Kaggle latency row must equal the corresponding
-cell of the report it claims to come from.
+cell of the report it claims to come from, and the blend table must agree with ``ensemble.md``.
 
-Latency cells are compared as numbers with a half-unit tolerance, because the README rounds milliseconds
-to two decimals; the laptop rows are skipped, since they come from ``reports/baselines_local/`` (a run that
-must stay untouched) and are checked by that directory instead. Nothing here is re-computed: it proves the
-README agrees with the report, not that the report is right.
+Latency cells and blend cells are compared as numbers with a small tolerance, because the README rounds
+milliseconds to two decimals and scores to three; the laptop rows are skipped, since they come from
+``reports/baselines_local/`` (a run that must stay untouched) and are checked by that directory instead.
+Nothing here is re-computed: it proves the README agrees with the report, not that the report is right.
 
 Usage:
     python scripts/check_readme_numbers.py
@@ -18,6 +18,8 @@ Exits 0 when every cell matches, 1 otherwise, listing the mismatches.
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,9 +34,13 @@ RESULT_NAMES = {
     "distilbert (control)": "distilbert",
     "distilbert_cw": "distilbert_cw",
 }
+# README label -> ensemble.json key
+BLEND_NAMES = {"tfidf_lr": "tfidf_lr", "distilbert_cw": "baseline", "blend 50/50": "blend"}
 # README device label -> report device label
 DEVICES = {"cpu": "cpu", "T4": "cuda"}
 TOL = 0.006  # the README prints milliseconds with two decimals, the report with three
+PAIR_TOL = 0.001  # the README prints scores with three decimals, the report with four
+CELL = re.compile(r"(-?\d+(?:\.\d+)?)(?:\s*±\s*(-?\d+(?:\.\d+)?))?")
 
 
 def normalise(text: str) -> str:
@@ -70,6 +76,22 @@ def find(text: str, first: str, second: str = "") -> tuple[list[str], list[list[
         if header and header[0] == first and (not second or (len(header) > 1 and header[1].startswith(second))):
             return header, body
     return None
+
+
+def find_exact(text: str, header: list[str]) -> tuple[list[str], list[list[str]]] | None:
+    """The first table whose header is exactly ``header`` (normalised), so similar tables cannot be confused."""
+    for h, body in tables(text):
+        if h == header:
+            return h, body
+    return None
+
+
+def scores(cell: str) -> tuple[float, float | None]:
+    """``'0.934 ± 0.002'`` -> ``(0.934, 0.002)``; ``'0.934'`` -> ``(0.934, None)``."""
+    m = CELL.fullmatch(cell.strip())
+    if m is None:
+        raise ValueError(f"not a number in this table: {cell!r}")
+    return float(m.group(1)), (float(m.group(2)) if m.group(2) is not None else None)
 
 
 def num(cell: str) -> float:
@@ -110,7 +132,33 @@ def main() -> int:
         if missing:
             problems.append(f"results: README is missing rows {sorted(missing)}")
 
-    # 2. latency: only the Kaggle rows; numbers, not strings, because the README rounds
+    # 2. blend: three decimals in the README, four in the report, so compare numbers within one rounding step
+    ens = json.loads((REPORTS / "ensemble.json").read_text(encoding="utf-8"))
+    got_b = find_exact(readme, ["model", "macro-F1", "accuracy", "ECE"])
+    if got_b is None:
+        problems.append("blend table not found")
+    else:
+        if len(got_b[1]) != len(BLEND_NAMES):
+            problems.append(f"blend: README has {len(got_b[1])} rows, expected {len(BLEND_NAMES)}")
+        for row in got_b[1]:
+            key = BLEND_NAMES.get(row[0])
+            if key is None:
+                problems.append(f"blend: unmapped README model {row[0]!r}")
+                continue
+            for c, metric in ((1, "macro_f1"), (2, "accuracy"), (3, "ece")):
+                checked += 1
+                want = ens[f"{key}_{metric}"]
+                try:
+                    mean, std = scores(row[c])
+                except ValueError as exc:
+                    problems.append(f"blend {key} {metric}: {exc}")
+                    continue
+                if abs(mean - want["mean"]) > PAIR_TOL:
+                    problems.append(f"blend {key} {metric} mean: README {mean} != report {want['mean']:.4f}")
+                if std is not None and abs(std - want["std"]) > PAIR_TOL:
+                    problems.append(f"blend {key} {metric} std: README {std} != report {want['std']:.4f}")
+
+    # 3. latency: only the Kaggle rows; numbers, not strings, because the README rounds
     rep_l = find((REPORTS / "latency.md").read_text(encoding="utf-8"), "model", "device")
     got_l = find(readme, "model", "machine")
     if rep_l is None or got_l is None:

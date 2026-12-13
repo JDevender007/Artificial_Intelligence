@@ -8,6 +8,7 @@ import pytest
 from textclf.baselines import fit_majority, fit_tfidf_lr
 from textclf.bert import class_weights, linear_warmup_lambda
 from textclf.config import load_config
+from textclf.ensemble import blend, pass_rule
 from textclf.experiment import error_analysis, error_markdown, run_experiment
 from textclf.latency import measure
 from textclf.utils import read_jsonl
@@ -76,3 +77,41 @@ def test_variant_bootstrap_needs_a_second_comparison(splits) -> None:
     assert ea["main"] == "distilbert_cw" and ea["baseline"] == "distilbert"
     assert "bootstrap" in ea and "variant_bootstrap" not in ea
     assert error_markdown(ea).count("**Paired bootstrap**") == 1
+
+
+def test_blend_is_a_normalised_average() -> None:
+    a = np.array([[0.7, 0.2, 0.1], [0.1, 0.1, 0.8]])
+    b = np.array([[0.1, 0.1, 0.8], [0.6, 0.3, 0.1]])
+    eq = blend([a, b])
+    assert np.allclose(eq.sum(1), 1) and np.allclose(eq[0], [0.4, 0.15, 0.45])
+    assert np.allclose(blend([a, b], [1, 1]), blend([a, b], [0.5, 0.5]))  # weights are normalised
+    assert np.allclose(blend([a, b], [1, 0]), a)  # a corner of the simplex is a member
+    assert (blend([a, b], [0.9, 0.1]).argmax(1) == a.argmax(1)).all()
+
+
+def test_blend_rejects_mismatched_input() -> None:
+    a = np.zeros((2, 3))
+    with pytest.raises(ValueError, match="one shape"):
+        blend([a, np.zeros((2, 4))])
+    with pytest.raises(ValueError, match="weights"):
+        blend([a, a], [1.0])
+    with pytest.raises(ValueError, match="non-negative"):
+        blend([a, a], [-1.0, 2.0])
+    with pytest.raises(ValueError, match="non-negative"):
+        blend([a, a], [0.0, 0.0])
+    with pytest.raises(ValueError, match="at least one"):
+        blend([])
+
+
+def test_pass_rule_needs_all_three_conditions() -> None:
+    boot = {"ci_low": 0.002, "ci_high": 0.011}
+    assert pass_rule(0.934, 0.926, [0.006, 0.008, 0.011], boot)["adopt"] is True
+    # a higher mean carried by one seed is not enough - the lesson from distilbert_cw
+    one_seed = pass_rule(0.934, 0.926, [0.030, -0.002, -0.003], boot)
+    assert one_seed["adopt"] is False and one_seed["conditions"]["majority_of_seeds"] is False
+    assert one_seed["seed_wins"] == 1
+    # a CI that touches zero fails even when every seed wins
+    assert pass_rule(0.934, 0.926, [0.006, 0.008, 0.011], {"ci_low": 0.0, "ci_high": 0.011})["adopt"] is False
+    # so does a lower mean with a positive CI, which cannot co-occur in practice but must not pass either
+    assert pass_rule(0.920, 0.926, [0.006, 0.008, 0.011], boot)["adopt"] is False
+

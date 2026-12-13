@@ -18,14 +18,15 @@ Runs write to `outputs/v2` so the committed `reports/` are never overwritten
 while an attempt is unevaluated.
 
 **Nine projects were given a lever; four won.** 02 moved its ResNet to 224 px
-(0.9535 → 0.9613), 04 re-weighted the loss for its rarest intents (macro-F1
-0.9213 → 0.9256), 07 got twice the training data (F1 0.719 → 0.735) and 09 got a
-wider LoRA (KID ×1000 19.9 → 18.1, at a measurable cost in memorisation). The
-other five were reverted — four of them because the new number was *worse*
-(01, 03, 06, 11), one because it was indistinguishable from noise (08). 05 and
-10 were re-run unchanged as reproducibility checks. The four deterministic
-baselines that could be re-executed bit-for-bit did reproduce bit-for-bit, which
-is what makes the negatives trustworthy rather than inconclusive.
+(0.9535 → 0.9613), 04 re-weighted the loss for its rarest intents and then blended
+the two families (macro-F1 0.9213 → 0.9341), 07 got twice the training data
+(F1 0.719 → 0.735) and 09 got a wider LoRA (KID ×1000 19.9 → 18.1, at a measurable
+cost in memorisation). The other five were reverted — four of them because the new
+number was *worse* (01, 03, 06, 11), one because it was indistinguishable from noise
+(08). 05 and 10 were re-run unchanged as reproducibility checks. The four
+deterministic baselines that could be re-executed bit-for-bit did reproduce
+bit-for-bit, which is what makes the negatives trustworthy rather than
+inconclusive.
 
 P06 is the one project where a second lever, tried after this sweep, did win: the
 sweep's capacity change was reverted, and an inference-time popularity prior
@@ -36,7 +37,10 @@ report.
 P04 got a second lever too, and that one won: with the cross-entropy weighted by
 inverse class frequency the same recipe reached 0.9256 ± 0.0022 macro-F1 against
 0.9213 ± 0.0063, and the paired bootstrap excludes zero. Its catch is seed-level
-rather than test-level, and §04 states it.
+rather than test-level, and §04 states it. A third lever then won on the same data
+without training anything: a 0.5/0.5 probability blend of that model with the
+TF-IDF baseline, fixed in advance, reached **0.9341 ± 0.0018** — at the price of
+calibration (ECE 0.0572 against 0.0215). §04 has both.
 
 P09 got a second lever too, and that one lost: doubling its step budget reached
 the published FID only within its seed interval while KID and memorisation got
@@ -51,7 +55,7 @@ step budget is also the length of the learning-rate schedule.
 | 01 credit-risk-scoring | Optuna `n_trials` 50 → 120 for all three tuned models | PR-AUC | **0.5628 ± 0.0018** lightgbm_tuned | 0.5613 ± 0.0002 | no change; CV rose, test fell — reverted |
 | 02 vision-from-scratch | ResNet-18 128 → 224 px, batch 64; label smoothing 0.1 on the CNN | CIFAR-10 accuracy | 0.9535 ± 0.0011 ResNet-18 | **0.9613 ± 0.0017** | **kept, +0.0078 ≈ 4.6σ**; the CNN row is a tie |
 | 03 ppe-safety-vision | yolo26s 50 → 80 epochs | mAP50-95 | **0.595 ± 0.001** | 0.591 ± 0.003 | reverted, worse by 0.004 |
-| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2); then inverse-frequency class weights | macro-F1 | **0.9213 ± 0.0063** | 0.9242 ± 0.0067 (epochs) · **0.9256 ± 0.0022** (weights) | epochs reverted, +0.0028 is inside the seed spread; **weights kept**, +0.004 — §04 |
+| 04 intent-routing | DistilBERT 5 → 8 epochs (patience 2); then inverse-frequency class weights; then a 0.5/0.5 blend with TF-IDF | macro-F1 | **0.9213 ± 0.0063** | 0.9242 ± 0.0067 (epochs) · **0.9256 ± 0.0022** (weights) · **0.9341 ± 0.0018** (blend) | epochs reverted, +0.0028 is inside the seed spread; **weights kept**, +0.004, one seed carries it; **blend kept**, +0.0086, all three seeds — §04 |
 | 05 load-forecasting | none — re-run only | MAE (kW) | **0.4369** transformer | 0.4345 ± 0.0050 | no change; delta inside seed noise |
 | 06 two-tower-recsys | tower dim 64 → 128, emb 32 → 64, 256 → 512 negatives | recall@10 | **0.053 ± 0.004** (at the time) | 0.051 ± 0.001 | reverted, ranking fell; diversity rose — superseded by the prior lever in §06, headline now **0.062 ± 0.004** |
 | 07 openbook-qa | 3,000 → 6,000 SFT questions | F1 | 0.719 ± 0.011 | **0.735 ± 0.008** | **kept, +0.016 ≈ 2σ** |
@@ -157,7 +161,7 @@ Reverted to the 50-epoch default; the other four rows were untouched throughout
 and reproduced their committed numbers, so the split and the eval harness are
 unchanged.
 
-### 04 — extra epochs moved nothing, inverse-frequency weights moved a little
+### 04 — extra epochs moved nothing, class weights moved a little, the blend moved more
 
 | | accuracy | macro-F1 | ECE |
 |---|---|---|---|
@@ -208,6 +212,49 @@ the metric it stands in for.
 Adopted: `configs/banking77.yaml` keeps `distilbert_cw`, `reports/kaggle_t4/` is
 the single run that produced every row above, and `distilbert` stays in the same
 table as the control. The full report is `04-intent-routing/reports/kaggle_t4/`.
+
+#### The third lever: a 50/50 blend, which needed no training at all
+
+The second lever changed the loss. The third changes nothing that is trained: it
+averages the test probabilities the run had already saved (`preds/*.npy`) from
+`tfidf_lr` and `distilbert_cw`, 0.5/0.5, and takes the argmax. The motivation is
+in the run's own error analysis — the two families disagree on 198 messages while
+differing by only 40 in net correct, so they are wrong on different things. The
+weight is fixed and the rule was written into the config before the numbers:
+adopt only if the 3-seed mean beats `distilbert_cw`, the seed-0 paired bootstrap
+excludes 0, **and** it wins on at least two of the three seeds. The third
+condition exists because the class-weight result showed one seed can carry a mean.
+
+| model | macro-F1 | accuracy | ECE |
+|---|---|---|---|
+| `tfidf_lr` | 0.9126 ± 0.0000 | 0.9123 ± 0.0000 | 0.0632 ± 0.0000 |
+| `distilbert_cw` | 0.9256 ± 0.0022 | 0.9254 ± 0.0021 | **0.0215 ± 0.0019** |
+| **blend 50/50** | **0.9341 ± 0.0018** | **0.9341 ± 0.0018** | 0.0572 ± 0.0019 |
+
+All three conditions held, and unlike the weighting the gain is not concentrated:
++0.0066 / +0.0080 / +0.0111 per seed, seed-0 bootstrap +0.0066 with a 95% CI of
+[+0.0020, +0.0119]. Nothing was retrained, so there is no new seed draw to
+average; the three per-seed rows are the seed-level evidence.
+
+The cost is real and it is calibration. ECE 0.0572 against 0.0215: averaging a
+calibrated model with an over-confident one produces miscalibrated probabilities,
+because the average inherits the worse member's confidence shape. So the published
+row answers "how accurate can this data get here" (0.9341) and the model card and
+prediction path keep `distilbert_cw` as the choice whenever the confidence score
+decides whether a message reaches a human. The other cost is additive: about
+40 ms per CPU request for both models instead of 30 for one, since there is no
+shared encoder to exploit.
+
+Two ways this could have been dishonest, and were not: the weight was not tuned on
+the test set (the sweep in the report peaks 0.0003 higher at 0.6 and that value was
+not adopted), and the blend is not presented as a model — it is a deterministic
+function of predictions already on disk, regenerated by
+`python scripts/ensemble_report.py --run outputs/banking77 --out reports/kaggle_t4`.
+
+Adopted: the blend is the best-accuracy row in `docs/ACCURACY.md` and in the
+project README; `distilbert_cw` remains the single-model row and the serving
+recommendation when calibrated confidence matters. The report is
+`04-intent-routing/reports/kaggle_t4/ensemble.md`.
 
 ### 05 — reproduced exactly where it can be, and no lever was worth pulling
 
