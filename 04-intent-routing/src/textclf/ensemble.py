@@ -1,9 +1,10 @@
-"""Blend the saved per-model test probabilities and apply the pre-registered pass rule.
+"""Blend the saved per-model probabilities and apply the pre-registered pass rules.
 
 The ensemble is not a model: it is a deterministic function of predictions the run already saved, so it can be
-evaluated without retraining and re-checked from the same ``preds/*.npy`` files at any time. Two things live here
-so that they can be tested rather than asserted in prose: the blend itself, and the three-condition rule written
-into ``configs/banking77.yaml`` before the blend's numbers were computed.
+evaluated without retraining and re-checked from the same ``preds/*.npy`` files at any time. Three things live
+here so that they can be tested rather than asserted in prose: the blend itself, the choice of blend weight on
+validation data (never on test), and the pass rule written into ``configs/banking77*.yaml`` before either blend's
+numbers were computed.
 """
 
 from __future__ import annotations
@@ -11,6 +12,40 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
+
+from .metrics import classification_metrics
+
+# The grid a split-43 run pre-registered: 0.10-0.90 in steps of 0.05, so the validation curve is smooth enough
+# to see whether the best weight sits on a plateau (0.5 is on it) or on a cliff.
+WEIGHT_GRID: tuple[float, ...] = tuple(round(0.05 * i, 2) for i in range(2, 19))
+
+
+def select_weight(probs_a: np.ndarray, probs_b: np.ndarray, y: np.ndarray,
+                  grid: Sequence[float] = WEIGHT_GRID, n_labels: int | None = None) -> tuple[float, list[dict]]:
+    """Choose the blend weight on validation data only, by macro-F1.
+
+    Ties are broken towards 0.5 so that a flat validation curve cannot pick an extreme weight by rounding noise;
+    that tie-break is part of the pre-registration, not a post-hoc convenience.
+
+    Args:
+        probs_a: validation probabilities of the member that gets weight ``w``.
+        probs_b: validation probabilities of the other member (weight ``1 - w``).
+        y: validation labels.
+        grid: candidate weights for ``probs_a``.
+        n_labels: class count; inferred from the arrays when omitted.
+
+    Returns:
+        ``(chosen_weight, curve)`` where ``curve`` is a list of ``{"weight", "macro_f1"}`` for the whole grid.
+    """
+    k = n_labels if n_labels is not None else int(probs_a.shape[1])
+    curve = []
+    for w in grid:
+        pred = blend([probs_a, probs_b], [w, 1 - w]).argmax(1)
+        curve.append({"weight": float(w), "macro_f1": classification_metrics(y, pred, k)["macro_f1"]})
+    best = max(r["macro_f1"] for r in curve)
+    tied = [r for r in curve if best - r["macro_f1"] <= 1e-12]
+    chosen = min(tied, key=lambda r: (abs(r["weight"] - 0.5), r["weight"]))["weight"]
+    return chosen, curve
 
 
 def blend(probs: Sequence[np.ndarray], weights: Sequence[float] | None = None) -> np.ndarray:

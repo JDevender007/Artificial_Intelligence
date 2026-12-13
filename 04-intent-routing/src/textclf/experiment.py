@@ -77,6 +77,7 @@ def run_experiment(cfg: ExperimentConfig, splits: Splits | None = None) -> Path:
     (out / "data_summary.md").write_text(stats_markdown(st), encoding="utf-8")
     write_json(s.labels, out / "labels.json")
     np.save(out / "test_labels.npy", s.test.label.to_numpy())
+    np.save(out / "val_labels.npy", s.val.label.to_numpy())
 
     done = {(r["model"], r["seed"]) for r in read_jsonl(out / "results.jsonl")}
     test_x, test_y = s.test.text.tolist(), s.test.label.to_numpy()
@@ -91,6 +92,11 @@ def run_experiment(cfg: ExperimentConfig, splits: Splits | None = None) -> Path:
             predictor, info = _fit(name, cfg, s, seed)
             probs = predictor.predict_proba(test_x)
             np.save(out / "preds" / f"{name}_s{seed}.npy", probs.astype(np.float32))
+            # validation predictions too: a blend weight must be chosen on validation, and a run that does not
+            # save them cannot be used for that afterwards (the predictor is gone once the loop moves on).
+            val_probs = predictor.predict_proba(s.val.text.tolist())
+            (out / "preds" / "val").mkdir(parents=True, exist_ok=True)
+            np.save(out / "preds" / "val" / f"{name}_s{seed}.npy", val_probs.astype(np.float32))
             row = {"model": name, "seed": seed, **classification_metrics(test_y, probs.argmax(1), len(s.labels)),
                    "ece": ece(probs, test_y)}
             row.update({k: v for k, v in info.items() if isinstance(v, int | float | str)})

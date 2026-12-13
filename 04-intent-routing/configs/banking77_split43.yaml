@@ -1,0 +1,43 @@
+# Robustness check for the P04 blend, on a SECOND data draw. Not the headline run: configs/banking77.yaml (split
+# seed 42) stays the published report, and this run's numbers go to reports/split43/ as corroboration rather than
+# replacement. Banking77 has one official test set, so what changes here is the train/validation split, not the test.
+#
+#   python scripts/run_experiment.py --config configs/banking77_split43.yaml
+#   python scripts/ensemble_report.py --run outputs/banking77_split43 --out <results dir>
+#
+# Question, fixed before the run: does the 50/50 blend's test gain survive (a) a different train/val draw and
+# (b) a weight chosen on validation rather than fixed by hand?
+#   - The weight is chosen on the 1,001-row validation split only, over the grid 0.10-0.90 in steps of 0.05, by
+#     validation macro-F1. Ties go to the weight closest to 0.5, so a flat curve cannot pick an extreme value.
+#   - The test set is then scored ONCE PER SEED at that weight, and the same seed is also scored at the fixed 0.5.
+#   - Pass rule for corroboration: the val-chosen blend must beat distilbert_cw on the 3-seed mean AND on at least
+#     2 of the 3 seeds. No headline moves either way; a failure is published in ACCURACY_SWEEP.md section 04 as
+#     evidence that the split-42 gain did not generalise.
+# Depth of the run is unchanged from banking77.yaml (same models, seeds, epochs, lr) so the only differences are
+# the split seed and that validation predictions are now saved.
+name: banking77_split43
+output_dir: outputs/banking77_split43
+seeds: [0, 1, 2]
+models: [majority, tfidf_lr, distilbert, distilbert_cw]
+n_bootstrap: 1000
+data:
+  val_fraction: 0.1
+  split_seed: 43
+  length_edges: [5, 10, 15, 25]
+tfidf:
+  word_ngrams: [1, 2]
+  char_ngrams: [2, 5]
+  c_grid: [1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0]
+bert:
+  model_name: distilbert-base-uncased
+  max_length: 64
+  epochs: 5
+  batch_size: 32
+  lr: 5.0e-5
+  warmup_ratio: 0.1
+  patience: 2
+  fp16: true
+latency:
+  batch_sizes: [1, 32]
+  n_texts: 256
+  devices: [cpu, cuda]

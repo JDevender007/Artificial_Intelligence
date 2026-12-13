@@ -8,7 +8,7 @@ import pytest
 from textclf.baselines import fit_majority, fit_tfidf_lr
 from textclf.bert import class_weights, linear_warmup_lambda
 from textclf.config import load_config
-from textclf.ensemble import blend, pass_rule
+from textclf.ensemble import blend, pass_rule, select_weight
 from textclf.experiment import error_analysis, error_markdown, run_experiment
 from textclf.latency import measure
 from textclf.utils import read_jsonl
@@ -63,6 +63,8 @@ def test_end_to_end_resumable(tmp_path: Path, splits) -> None:
         assert (out / f).stat().st_size > 0, f
     assert "| tfidf_lr | 1.000 ± 0.000 |" in (out / "results.md").read_text(encoding="utf-8")
     assert (out / "models" / "tfidf_lr.joblib").exists()
+    # validation probabilities are saved so a blend weight can be chosen on validation, never on test
+    assert (out / "preds" / "val" / "tfidf_lr_s0.npy").exists() and (out / "val_labels.npy").exists()
     card = (out / "MODEL_CARD.md").read_text(encoding="utf-8")
     assert "Banking77" in card and "Gain over the TF-IDF baseline" not in card  # no BERT -> no comparison line
     run_experiment(cfg, splits)  # second call skips everything
@@ -114,4 +116,17 @@ def test_pass_rule_needs_all_three_conditions() -> None:
     assert pass_rule(0.934, 0.926, [0.006, 0.008, 0.011], {"ci_low": 0.0, "ci_high": 0.011})["adopt"] is False
     # so does a lower mean with a positive CI, which cannot co-occur in practice but must not pass either
     assert pass_rule(0.920, 0.926, [0.006, 0.008, 0.011], boot)["adopt"] is False
+
+
+def test_select_weight_uses_validation_and_breaks_ties_towards_half() -> None:
+    y = np.array([0, 1, 2, 0, 1, 2])
+    good = np.eye(3, dtype=np.float64)[y]  # correct on every row
+    bad = np.eye(3, dtype=np.float64)[(y + 1) % 3]  # wrong on every row
+    w, curve = select_weight(bad, good, y, grid=(0.1, 0.5, 0.9))
+    assert len(curve) == 3 and curve[0]["macro_f1"] > curve[-1]["macro_f1"]
+    assert w == 0.1  # weight goes to the first argument, so the member that is wrong must get the small weight
+    # identical members: the curve is flat, so the tie-break must return 0.5 rather than an edge of the grid
+    w_tie, curve_tie = select_weight(good, good, y, grid=(0.1, 0.5, 0.9))
+    assert w_tie == 0.5 and len({r["macro_f1"] for r in curve_tie}) == 1
+
 
