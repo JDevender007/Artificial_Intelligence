@@ -44,9 +44,10 @@ flowchart LR
   requirements.txt (train)  requirements-serve.txt (image)  requirements-ci.txt  requirements-dev.txt
   src/credops/  data.py features.py model.py pipeline.py schema.py api.py drift.py simulate.py monitor.py synthetic.py
   loadtest/locustfile.py
-  tests/  test_core.py test_pipeline_api.py (synthetic data, no download)
+  tests/  test_core.py test_pipeline_api.py test_api_hardening.py (synthetic data, no download)
   reports/  results.md metrics.json train_runs.csv drift.md drift.json locust/  cost.md
-  docs/  DEMO_SCRIPT.md CAREER.md INTERVIEW.md
+  docs/  DEMO_SCRIPT.md CAREER.md INTERVIEW.md RUNBOOK.md
+  MODEL_CARD.md
   .github/workflows/p11-ci.yml  p11-deploy.yml   (at the monorepo root)
 ```
 
@@ -72,12 +73,15 @@ pytest -q && ruff check .
 |---|---|
 | `/health` | liveness |
 | `/ready` | readiness |
-| `/model-info` | model metadata |
+| `/model-info`, `/model` | model metadata (same payload) |
 | `/predict` | one row |
 | `/predict/batch` | 1–1,000 rows |
 | `/metrics` | Prometheus metrics |
 
 - Out-of-range values return 422, and so do unknown fields.
+- `/health` answers even with no model on disk; `/ready` then returns 503 with the load error instead of
+  the process dying at startup. Logs are structured JSON (one object per request; no applicant fields -
+  the prediction JSONL log is separate and feeds the drift monitor).
 
 ## F. Results (3 seeds, 6,000-row held-out test set, local CPU)
 
@@ -138,17 +142,18 @@ Locust 20 users, 5 users/s ramp, 30 s, against `uvicorn credops.api:app` on the 
 I did **not** retune the thresholds to make the drills light up. The negative result is the finding.
 
 ## H. Tests and CI
-**Tests:** 11 pytest tests on synthetic data, so no download is needed.
+**Tests:** 18 pytest tests on synthetic data, so no download is needed.
 - the features are row-wise and never use the protected columns
 - ECE, the threshold, PSI and the drift rule
 - the scenarios
 - the train stage exports and reports
 - the drift stage
 - every API endpoint, including 422 on invalid input and the batch limits
+- serving hardening: `/health` with no model, `/ready` 503 with the reason, the `/model` alias, structured JSON logs
 - the monitor on logged traffic
 - MLflow registration of the LightGBM champion, including the skops trusted types
 
-**`p11-ci.yml`, job 1:** ruff + pytest.
+**`p11-ci.yml`, job 1:** ruff + mypy (serving path) + pytest with an 82% coverage gate (measured 85%).
 
 **`p11-ci.yml`, job 2:**
 1. Train a 1-seed model.
@@ -160,7 +165,9 @@ I did **not** retune the thresholds to make the drills light up. The negative re
 **`p11-deploy.yml`** (manual): retrains with `params.yaml` and pushes a Docker Space. It needs a `HF_TOKEN` secret and a `HF_SPACE` variable, which the repo owner has to create.
 
 ## I–M
-See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/CAREER.md](docs/CAREER.md) and [docs/INTERVIEW.md](docs/INTERVIEW.md).
+* [Model card](MODEL_CARD.md) - champion, gate, measured results, drift-drill finding, ethics limits
+* [Runbook](docs/RUNBOOK.md) - endpoints, deploy/rollback, monitoring alerts, failure modes
+* See [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/CAREER.md](docs/CAREER.md) and [docs/INTERVIEW.md](docs/INTERVIEW.md).
 
 ## Ethics and limitations
 - **Fair lending:**

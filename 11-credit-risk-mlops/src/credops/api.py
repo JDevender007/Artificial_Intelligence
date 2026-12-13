@@ -15,6 +15,7 @@ import os
 import threading
 import time
 import uuid
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,31 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, H
 from credops.schema import MODEL_INPUTS, Applicant, Batch, BatchPrediction, Prediction
 
 log = logging.getLogger("credops.api")
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line (structured logs, no applicant payloads)."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, Any] = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(record.created)) + "Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "event": record.getMessage(),
+        }
+        for key, value in getattr(record, "fields", {}).items():
+            payload[key] = value
+        if record.exc_info:
+            payload["traceback"] = self.formatException(record.exc_info)
+        return json.dumps(payload, default=str)
+
+
+def configure_logging(level: str = "INFO") -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(level)
 
 
 class PredictionLog:
@@ -94,18 +120,43 @@ def create_app(model_dir: str | Path | None = None, log_path: str | Path | None 
         log_path = os.environ.get("PREDICTION_LOG", "logs/predictions.jsonl") or None
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        app.state.svc = Service(model_dir, log_path)
-        log.info("loaded model %s (threshold %.4f)", app.state.svc.version, app.state.svc.threshold)
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
+        # A missing or inconsistent model must not kill liveness: /health keeps answering and /ready
+        # reports the reason, so an orchestrator does not restart-loop a bad volume.
+        try:
+            app.state.svc = Service(model_dir, log_path)
+            log.info("model loaded", extra={"fields": {
+                "path": str(model_dir), "model_version": app.state.svc.version,
+                "threshold": app.state.svc.threshold}})
+        except Exception as exc:  # noqa: BLE001 - any load failure becomes a 503 with the reason attached
+            app.state.svc = None
+            app.state.load_error = f"{type(exc).__name__}: {exc}"
+            log.error("model not loaded", extra={"fields": {"path": str(model_dir), "error": app.state.load_error}})
         yield
 
     app = FastAPI(title="Credit default risk API", version="1.0.0", lifespan=lifespan,
                   description="Calibrated P(default next month) for a human-reviewed referral workflow.")
+    app.state.svc = None
+    app.state.load_error = None
+
+    @app.middleware("http")
+    async def log_request(request: Request, call_next: Any) -> Response:
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        current = getattr(app.state, "svc", None)
+        response.headers["x-request-id"] = request_id
+        response.headers["x-model-version"] = str(getattr(current, "version", "unloaded"))
+        log.info("request", extra={"fields": {
+            "request_id": request_id, "method": request.method, "path": request.url.path,
+            "status": response.status_code, "duration_ms": round((time.perf_counter() - t0) * 1000, 2)}})
+        return response
 
     def svc(request: Request) -> Service:
         s = getattr(request.app.state, "svc", None)
         if s is None:
-            raise HTTPException(503, "model not loaded")
+            raise HTTPException(503, f"model not loaded: {getattr(request.app.state, 'load_error', '') or 'unknown reason'}")
         return s
 
     @app.get("/health")
@@ -117,6 +168,7 @@ def create_app(model_dir: str | Path | None = None, log_path: str | Path | None 
         return {"status": "ready", "model_version": svc(request).version}
 
     @app.get("/model-info")
+    @app.get("/model")
     def model_info(request: Request) -> dict[str, Any]:
         m = svc(request).meta
         return {k: m[k] for k in ("version", "kind", "threshold", "test_metrics", "features", "trained_at")}
@@ -125,6 +177,8 @@ def create_app(model_dir: str | Path | None = None, log_path: str | Path | None 
     def predict(row: Applicant, request: Request) -> Prediction:
         s = svc(request)
         rid, probs, flags = s.score([row], "predict")
+        log.info("predict", extra={"fields": {"request_id": rid, "endpoint": "predict", "rows": 1,
+                                              "flagged": int(flags[0])}})
         return Prediction(request_id=rid, probability=probs[0], flag=flags[0], threshold=s.threshold,
                           model_version=s.version)
 
@@ -132,6 +186,8 @@ def create_app(model_dir: str | Path | None = None, log_path: str | Path | None 
     def predict_batch(batch: Batch, request: Request) -> BatchPrediction:
         s = svc(request)
         rid, probs, flags = s.score(batch.rows, "batch")
+        log.info("predict", extra={"fields": {"request_id": rid, "endpoint": "batch", "rows": len(probs),
+                                              "flagged": int(sum(flags))}})
         return BatchPrediction(request_id=rid, probabilities=probs, flags=flags, threshold=s.threshold,
                                model_version=s.version)
 
