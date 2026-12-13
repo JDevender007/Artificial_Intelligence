@@ -1,10 +1,14 @@
-# CI needs no torch/ultralytics: the tested modules are pure numpy/scipy, ultralytics is imported lazily.
+# CI needs no torch/ultralytics: the tested modules are pure numpy/scipy, and the serving tests
+# inject a fake detector, so ultralytics is imported lazily and never during CI.
 numpy==2.5.2
 pandas==2.3.3
 scipy==1.18.0
 pyyaml==6.0.3
 pillow==12.3.0
 tabulate==0.10.0
-pytest==9.1.1
-ruff==0.15.22
 opencv-python-headless==5.0.0.93
+fastapi==0.139.1
+uvicorn[standard]==0.51.0
+pydantic==2.13.4
+httpx==0.28.1
+-r requirements-dev.txt

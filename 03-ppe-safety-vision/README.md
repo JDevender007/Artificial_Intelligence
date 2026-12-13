@@ -128,6 +128,43 @@ Reproducibility: the seed is passed to Ultralytics with `deterministic=True`, an
 
 `requirements-demo.txt` holds Gradio and nothing else. The demo app has never been run locally, so there is no version to pin; it is kept out of `requirements.txt` rather than left as an unpinned line inside a pinned file.
 
+## Serving
+
+The Gradio demo is for a person; `ppedet.api` is the same pipeline for a program:
+
+```bash
+pip install -r requirements-serve.txt
+python scripts/export_model.py \
+    --weights outputs/ppe/runs/pretrained_n_s0/weights/best.pt \
+    --metrics reports/kaggle_t4/results.json
+uvicorn ppedet.api:app --port 8000
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process is alive — never touches the model, so missing weights cannot cause a restart loop |
+| `GET /ready` | 200 with the model version once the weights load, 503 with the reason otherwise |
+| `GET /model` | class map, default confidence, weights SHA-256, the run's metrics and the disclaimer |
+| `POST /predict` | `{"images": ["<base64>"], "conf": 0.25}` → boxes, per-person `ok`/`violation`/`unknown` and the disclaimer |
+
+Decisions worth knowing about:
+
+- **The detector is injected, the rule is not.** `PPEDetector` takes a callable that returns
+  boxes, so the compliance rule is tested with fixtures and no torch, and the tests in
+  `tests/test_serving_api.py` exercise the real rule end to end. CI installs no ultralytics;
+  the container does.
+- **`unknown` is a first-class answer.** The rule never promotes "no item detected" to `ok`; if
+  the vest is not detected the status is `unknown` and a reviewer looks. The alternative silently
+  turns a detection miss into a compliance claim.
+- **The disclaimer is on the wire, not only in the docs.** Every response carries it, because a
+  `non_compliant` field is exactly what someone would pipe into a penalty system.
+- **No weights are committed** (`.gitignore` covers `*.pt`). The export copies the checkpoint and
+  writes `artifacts/export.json`; it never computes or edits a metric — the numbers come from
+  `reports/kaggle_t4/`.
+
+Operating notes are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md); intended use, the error analysis and
+the AGPL-3.0 licensing flag are in [`MODEL_CARD.md`](MODEL_CARD.md).
+
 ## Results
 
 Kaggle T4, ultralytics 8.4.216, torch 2.11.0+cu130 (`reports/kaggle_t4/env.txt`). 50 epochs, imgsz 640, batch 16, patience 15. Test split: 200 images, 2,961 boxes. Every row is the mean ± std over 3 seeds (`reports/kaggle_t4/results.md`), and latency is the Ultralytics inference time per image on the T4.
