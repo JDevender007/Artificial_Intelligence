@@ -6,9 +6,10 @@ does not; this file is about keeping it running.
 
 ## What runs
 
-`uvicorn ragqa.api:app`, one process, CPU only. Startup reads `artifacts/` (1.47 MB of JSON: 2,038
-chunks + config + metadata + metrics) and builds the BM25 index in memory (~220 ms measured on this
-machine). There is no database, no GPU, no external call at request time.
+`uvicorn ragqa.api:app`, one process, CPU only. Startup loads the stack (`numpy`/`scipy`/`pandas`,
+~2 s for the first import) and then reads `artifacts/` (1.47 MB of JSON: 2,038 chunks + config +
+metadata + metrics) and builds the BM25 index in memory (~220 ms measured on this machine). There is
+no database, no GPU, no external call at request time.
 
 | endpoint | purpose | healthy answer |
 |---|---|---|

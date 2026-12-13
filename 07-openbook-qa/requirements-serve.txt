@@ -1,5 +1,8 @@
-# Serving image/runtime: retrieval + HTTP only. No torch, no transformers, no dataset at runtime.
+# Serving pins: retrieval + HTTP only. No torch, no transformers, no dataset at runtime.
+# pandas is not used by the API directly; it is pulled in through ragqa.utils (aggregate/mean-std helpers
+# that ragqa.data imports), and pinning it here keeps the image identical to the tested environment.
 numpy==2.5.2
+pandas==2.3.3
 scipy==1.18.0
 pyyaml==6.0.3
 fastapi==0.139.1
