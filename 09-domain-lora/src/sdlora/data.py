@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from sdlora.captions import caption_for, clean_name, family_of
 from sdlora.utils import get_logger, read_jsonl
 
 log = get_logger(__name__)
@@ -23,27 +24,6 @@ log = get_logger(__name__)
 REPO_ID = "huggan/smithsonian_butterflies_subset"
 REVISION = "3cdedf844922ab40393d46d4c7f81c596e1c6d45"
 PARQUET = "data/train-00000-of-00001.parquet"
-CAPTION = "a museum specimen photo of a {name}, {family} family"
-
-
-def family_of(taxonomy: Any) -> str:
-    """The ``...idae`` rank of a comma-separated taxonomy string, else ``Lepidoptera``."""
-    if isinstance(taxonomy, str):
-        for part in (p.strip() for p in taxonomy.split(",")):
-            if part.endswith("idae") and part[:1].isupper():
-                return part
-    return "Lepidoptera"
-
-
-def clean_name(name: Any, scientific: Any) -> str:
-    for v in (name, scientific):
-        if isinstance(v, str) and v.strip():
-            return " ".join(v.split())
-    return "unidentified butterfly"
-
-
-def caption_for(name: Any, scientific: Any, taxonomy: Any) -> str:
-    return CAPTION.format(name=clean_name(name, scientific), family=family_of(taxonomy))
 
 
 def split_indices(n: int, n_test: int, seed: int) -> np.ndarray:

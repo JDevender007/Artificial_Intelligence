@@ -1,6 +1,6 @@
-numpy==2.5.2
-pandas==2.3.3
-pillow==12.3.0
-pyyaml==6.0.3
-pytest==9.1.1
-ruff==0.15.22
+# CPU-only CI: the tests use the scripted safety filter and a synthetic artifact, so torch / diffusers /
+# transformers are never installed. requirements.txt carries the batch dependencies (pandas, pyarrow) that
+# sdlora.data needs; the serving image deliberately does not have them.
+-r requirements.txt
+-r requirements-serve.txt
+-r requirements-dev.txt

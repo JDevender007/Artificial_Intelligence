@@ -1,0 +1,15 @@
+# Local deployment. Build the artifact first (a second; no downloads, it is JSON):
+#   python scripts/export_model.py --config configs/serve.yaml
+services:
+  gate:
+    build: .
+    image: domain-lora-gate:local
+    ports:
+      - "8000:8000"
+    environment:
+      SDLORA_ARTIFACT: /app/artifacts
+      LOG_LEVEL: INFO
+    volumes:
+      # Read-only: the service never writes the artifact, and a read-only mount makes that structural.
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"

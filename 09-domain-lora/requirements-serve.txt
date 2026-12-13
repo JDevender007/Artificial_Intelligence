@@ -1,0 +1,10 @@
+# Serving pins for the generation gate. No torch, no diffusers, no transformers: the gate is the prompt
+# filter and the provenance plan, not the generator. numpy and pillow are what sdlora.safety imports; the
+# caption helpers (sdlora.captions) are dependency-free on purpose, so pandas and pyarrow stay out of the
+# image. httpx is what fastapi's TestClient uses; it is not imported by the request path.
+numpy==2.5.2
+pillow==12.3.0
+fastapi==0.139.1
+uvicorn==0.51.0
+pydantic==2.13.4
+httpx==0.28.1

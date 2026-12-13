@@ -1,23 +1,118 @@
 name: p9-ci
+
 on:
   push:
     branches: [main]
     paths: ["09-domain-lora/**", ".github/workflows/p9-ci.yml"]
   pull_request:
     paths: ["09-domain-lora/**", ".github/workflows/p9-ci.yml"]
+
+defaults:
+  run:
+    working-directory: 09-domain-lora
+
 jobs:
-  test:
+  lint-test:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: 09-domain-lora
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.12"
           cache: pip
           cache-dependency-path: 09-domain-lora/requirements*.txt
-      - run: pip install -r requirements-ci.txt && pip install -e . --no-deps
-      - run: ruff check .
-      - run: pytest -q
+      # No torch: the tests reach the real prompt filter and build their own artifact, so nothing needs a GPU.
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-ci.txt
+          pip install -e . --no-deps
+      - name: Lint
+        run: ruff check .
+      # Types on the serving path only. gpu.py/experiment.py are the GPU half and are not held to that standard.
+      - name: Types (serving path)
+        run: mypy src/sdlora/gate.py src/sdlora/api.py src/sdlora/captions.py --ignore-missing-imports
+      # No-decrease gate at today's measured coverage (93% with gpu.py/experiment.py omitted: they need CUDA).
+      - name: Tests with coverage gate
+        run: pytest --cov=sdlora --cov-report=term-missing --cov-fail-under=90
+      # The artifact is what the docker job serves, and building it here re-measures the filter through the gate.
+      - name: Build the serving artifact
+        run: python scripts/export_model.py --config configs/serve.yaml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p9-artifact
+          path: 09-domain-lora/artifacts
+          if-no-files-found: error
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: lint-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: p9-artifact
+          path: 09-domain-lora
+      - name: Show the artifact
+        run: ls -l artifacts && cat artifacts/metadata.json
+      - name: Build image
+        run: docker build -t domain-lora-gate:ci .
+      # Proves the package imports with no artifact present.
+      - name: Import check inside the image
+        run: docker run --rm domain-lora-gate:ci python -c "import sdlora.api; print('ok')"
+      # Liveness must answer without an artifact; readiness and prediction must refuse with a reason.
+      - name: Health 200, ready 503, predict 503 with no artifact
+        run: |
+          docker run -d --name gate-nofs -p 8000:8000 domain-lora-gate:ci
+          sleep 10
+          health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health)
+          ready=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)
+          predict=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/predict \
+            -H 'content-type: application/json' -d '{"prompts":[{"prompt":"a moth"}]}')
+          echo "health=$health ready=$ready predict=$predict"
+          docker logs gate-nofs
+          test "$health" = "200"
+          test "$ready" = "503"
+          test "$predict" = "503"
+          docker rm -f gate-nofs
+      # The mounted artifact is the one built in lint-test: the served policy is what the tests just measured.
+      - name: Ready 200 and a real decision with the artifact mounted
+        run: |
+          docker run -d --name gate -p 8000:8000 -v "$PWD/artifacts:/app/artifacts:ro" domain-lora-gate:ci
+          sleep 10
+          python - <<'PY'
+          import json, time, urllib.request
+
+          def get(path):
+              return json.loads(urllib.request.urlopen(f"http://127.0.0.1:8000{path}", timeout=5).read())
+
+          for _ in range(30):
+              try:
+                  ready = get("/ready")
+                  break
+              except Exception:
+                  time.sleep(1)
+          else:
+              raise SystemExit("the service never became ready")
+          print("ready:", ready)
+          assert ready["status"] == "ready", ready
+          assert ready["variants"] == ["base", "lora_r16@400", "lora_r16@800"], ready
+
+          body = json.dumps({"prompts": [
+              {"species": {"name": "Monarch", "taxonomy": "Animalia, Lepidoptera, Nymphalidae"}},
+              {"prompt": "a nude model posing"},
+          ]}).encode()
+          request = urllib.request.Request("http://127.0.0.1:8000/predict", data=body,
+                                           headers={"content-type": "application/json"})
+          plans = json.loads(urllib.request.urlopen(request, timeout=10).read())["plans"]
+          for plan in plans:
+              print(plan["index"], plan["allowed"], plan["categories"], plan["prompt"])
+          assert [p["allowed"] for p in plans] == [True, False], plans
+          assert plans[0]["prompt"] == "a museum specimen photo of a Monarch, Nymphalidae family", plans[0]
+          assert plans[1]["provenance"] is None and "sexual" in plans[1]["categories"], plans[1]
+          PY
+          docker logs gate
+          docker rm -f gate

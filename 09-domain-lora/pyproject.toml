@@ -24,3 +24,9 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]
+
+[tool.coverage.run]
+# gpu.py and experiment.py need a diffusion pipeline on CUDA. They are left out of the CI coverage gate because
+# CI has no GPU, not because they are unexercised: scripts/run_experiment.py --check drives both on a T4 and the
+# run is recorded in reports/kaggle_t4/.
+omit = ["src/sdlora/gpu.py", "src/sdlora/experiment.py"]

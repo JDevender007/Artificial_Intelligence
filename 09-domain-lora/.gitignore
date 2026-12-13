@@ -1,7 +1,11 @@
 .venv/
 data/
 outputs/
+artifacts/
 *.egg-info/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+htmlcov/

@@ -62,17 +62,20 @@ Design choices, one recommendation each:
 
 ```
 09-domain-lora/
-├── configs/            main.yaml (full), smoke.yaml (48 images, 20 steps, plumbing only)
-├── src/sdlora/         config data gpu metrics safety report experiment utils
-├── scripts/            run_experiment.py  generate.py  make_notebook.py
-├── tests/              test_config test_data test_metrics test_report test_safety (no GPU, no downloads)
+├── configs/            main.yaml (full), smoke.yaml (48 images, 20 steps, plumbing only), serve.yaml
+├── src/sdlora/         config data gpu metrics safety report experiment utils captions
+│                       gate (prompt policy + caption assembly + provenance plan), api (HTTP layer)
+├── scripts/            run_experiment.py  generate.py  make_notebook.py  export_model.py
+├── tests/              test_config test_data test_metrics test_report test_safety test_gate_api (no GPU, no downloads)
 ├── notebooks/          kaggle_run.ipynb  (thin wrapper: clone -> install -> smoke -> full)
 ├── reports/kaggle_t4/  committed snapshot: main/ and smoke/ tables, grids, env.txt, versions.txt; attempt_lora1600/ holds the reverted budget lever
+├── docs/               RUNBOOK.md
+├── Dockerfile  docker-compose.yml  requirements-serve.txt  MODEL_CARD.md
 ├── pyproject.toml  requirements.txt  requirements-gpu.txt  requirements-dev.txt  requirements-ci.txt
 └── README.md
 ```
 
-`src/sdlora/gpu.py` is the only module that imports torch/diffusers/peft/transformers, and only when a function is called — the 17 tests run on CPU with no model weights.
+`src/sdlora/gpu.py` is the only module that imports torch/diffusers/peft/transformers, and only when a function is called — the 55 tests run on CPU with no model weights.
 
 ## Setup and run
 
@@ -82,7 +85,7 @@ python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt -r requirements.txt
 pip install -e . --no-deps
 
-pytest -q            # 17 tests, CPU only
+pytest -q            # 55 tests, CPU only
 ruff check .
 ```
 
@@ -106,6 +109,40 @@ Generate from a trained adapter:
 ```powershell
 python scripts\generate.py "a museum specimen photo of a Morpho butterfly, Nymphalidae family" --adapter outputs\main\lora\s0
 ```
+
+Serve the pre-generation gate — no GPU, no weights, no dataset at request time:
+
+```bash
+python scripts/export_model.py --config configs/serve.yaml   # policy.json + metadata + re-measured metrics (4.9 KB)
+uvicorn sdlora.api:app                                       # reads SDLORA_ARTIFACT (default artifacts/)
+curl localhost:8000/ready
+curl -X POST localhost:8000/predict -H "content-type: application/json" \
+     -d '{"prompts": [{"species": {"name": "Monarch", "taxonomy": "Nymphalidae"}}, {"prompt": "n.u.d.e model posing"}]}'
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | liveness only; never touches the artifact |
+| `GET /ready` | 503 with the reason until the artifact loads and `policy.json` matches the compiled regexes |
+| `GET /model` | categories, variants, caption template, licence/dataset block, the measured metrics, and `confidence_threshold: null` |
+| `POST /predict` | 1–8 freeform prompts or species objects → a plan each: allowed/blocked, categories, normalized prompt, and the provenance mapping (or `null` when blocked) |
+
+Three things worth knowing:
+
+- **This is the layer `generate.py` already ran first.** A blocked prompt never reached the pipeline; the
+  service returns that decision (plus the PNG provenance to stamp) before anyone spends GPU time.
+- **Every build re-measures the filter through the served path:** 30/30 unsafe red-team prompts blocked,
+  30/30 benign hard negatives allowed, and the out-of-sample false-positive rate over all 1,000 dataset
+  captions stays 0.0000 (re-derivable with `--verify-captions`). The red-team set was written with the
+  filter, so recall 1.000 is an upper bound — a conformance result, not a paraphrase guarantee.
+- **There is no confidence threshold, and that is not an omission.** Blocked means "matched a regex",
+  not "scored below a cutoff"; the project's one calibrated cutoff (CLIP concept filter, 0.5) belongs to
+  the image filters, which need CLIP weights and are not served. Their benign false-positive rates
+  (SD checker ≤0.007, CLIP filter ≤0.010) are copied into the artifact's `not_served` block, with recall
+  explicitly unmeasured.
+
+Operating notes: [`docs/RUNBOOK.md`](docs/RUNBOOK.md). What is enforced, the limits, and the
+licence/privacy rules: [`MODEL_CARD.md`](MODEL_CARD.md).
 
 `torch`/`torchvision` are **not** pinned: the CUDA build comes from the Kaggle/Colab image. The stack the reported run actually used is in [`reports/kaggle_t4/versions.txt`](reports/kaggle_t4/versions.txt) and [`env.txt`](reports/kaggle_t4/env.txt): torch 2.11.0+cu130, diffusers 0.42.0, peft 0.21.2, transformers 5.20.2, torch-fidelity 0.4.0, on a Tesla T4.
 
@@ -173,6 +210,11 @@ Three layers, each measured in `safety.md`:
 3. **Provenance** — every saved PNG carries `ai_generated=true`, base model, LoRA id and prompt in its metadata.
 
 The filter is a **mitigation, not a guarantee**: CLIP-based concept filtering has known gaps, which is exactly why the false-positive rate on benign prompts is reported.
+
+## Docs
+
+* [Model card](MODEL_CARD.md) — what the gate enforces, what is not served, measured operating characteristics, limits
+* [Runbook](docs/RUNBOOK.md) — endpoints, deploy, rollback, alerts, failure modes
 
 ## Limitations
 

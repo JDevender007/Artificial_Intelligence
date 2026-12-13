@@ -1,0 +1,9 @@
+# The serving artifact for the generation gate (src/sdlora/gate.py). There are no weights to export: what is
+# written is the policy as data (so it can be reviewed without reading Python), the caption/variant metadata,
+# and the measured operating characteristics of the prompt filter.
+#
+#   python scripts/export_model.py --config configs/serve.yaml
+name: serve
+output_dir: artifacts
+experiment_config: configs/main.yaml                      # source of the variant list and the base model id
+committed_results: reports/kaggle_t4/main/results.json    # source of the out-of-sample caption FP rate + image filters
