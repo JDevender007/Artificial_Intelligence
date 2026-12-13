@@ -121,21 +121,24 @@ def test_service_endpoints(smoke_run):
 
     from movierec.service import create_app
 
-    client = TestClient(create_app(smoke_run / "serve"))
-    assert client.get("/health").json()["status"] == "ok"
-    meta = json.loads((smoke_run / "serve" / "meta.json").read_text(encoding="utf-8"))
-    uid = meta["user_raw"][0]
-    r = client.get(f"/recommend/{uid}?k=5")
-    assert r.status_code == 200 and len(r.json()["items"]) == 5
-    seen = {meta["item_raw"][i] for i in meta["seen"].get("0", [])}
-    assert not seen & {it["movie_id"] for it in r.json()["items"]}
-    assert client.get("/recommend/99999999").status_code == 404
-    liked = meta["item_raw"][:3]
-    body = {"gender": "F", "age": 25, "occupation": 3, "liked_movie_ids": liked, "k": 4}
-    r = client.post("/recommend/cold", json=body)
-    assert r.status_code == 200 and len(r.json()["items"]) == 4
-    assert not set(liked) & {it["movie_id"] for it in r.json()["items"]}
-    assert client.post("/recommend/cold", json={"gender": "F", "age": 26, "occupation": 3}).status_code == 422
+    # The artifact is loaded by the lifespan, so the client has to be a context manager: /ready is 503
+    # until it is, by design (liveness and readiness answer different questions).
+    with TestClient(create_app(smoke_run / "serve")) as client:
+        assert client.get("/health").json()["status"] == "ok"
+        assert client.get("/ready").status_code == 200
+        meta = json.loads((smoke_run / "serve" / "meta.json").read_text(encoding="utf-8"))
+        uid = meta["user_raw"][0]
+        r = client.get(f"/recommend/{uid}?k=5")
+        assert r.status_code == 200 and len(r.json()["items"]) == 5
+        seen = {meta["item_raw"][i] for i in meta["seen"].get("0", [])}
+        assert not seen & {it["movie_id"] for it in r.json()["items"]}
+        assert client.get("/recommend/99999999").status_code == 404
+        liked = meta["item_raw"][:3]
+        body = {"gender": "F", "age": 25, "occupation": 3, "liked_movie_ids": liked, "k": 4}
+        r = client.post("/recommend/cold", json=body)
+        assert r.status_code == 200 and len(r.json()["items"]) == 4
+        assert not set(liked) & {it["movie_id"] for it in r.json()["items"]}
+        assert client.post("/recommend/cold", json={"gender": "F", "age": 26, "occupation": 3}).status_code == 422
 
 
 def test_service_applies_the_exported_prior(smoke_run):
@@ -156,15 +159,15 @@ def test_service_applies_the_exported_prior(smoke_run):
     vec = plain.user_vecs[u]
     pool = plain.index.recommend(vec, 50, plain.seen.get(u, set()))
     target = pool[4][0]  # fifth best on the plain dot product, so only the prior can lift it
-    plain_top = plain.for_user(user, 3)[0].movie_id
+    plain_top = int(meta["item_raw"][plain.recommend_indices(user, 3)[0][0]])
     logp = np.zeros(len(meta["item_raw"]), dtype=np.float32)
     logp[target] = 1.0  # alpha 10 x 1.0 dominates a dot product in [-1, 1]
     (dst / "prior.json").write_text(json.dumps({"alpha": 10.0, "log_prior_test": logp.tolist()}), encoding="utf-8")
     rec = Recommender(dst)
     assert rec.prior_alpha == 10.0
-    assert rec.for_user(user, 3)[0].movie_id == int(meta["item_raw"][target])
+    assert int(meta["item_raw"][rec.recommend_indices(user, 3)[0][0]]) == int(meta["item_raw"][target])
     (dst / "prior.json").unlink()
-    assert Recommender(dst).for_user(user, 3)[0].movie_id == plain_top
+    assert int(meta["item_raw"][Recommender(dst).recommend_indices(user, 3)[0][0]]) == plain_top
 
 
 def test_service_rejects_a_mismatched_prior(smoke_run):
@@ -177,7 +180,9 @@ def test_service_rejects_a_mismatched_prior(smoke_run):
         shutil.rmtree(dst)
     shutil.copytree(smoke_run / "serve", dst)
     (dst / "prior.json").write_text(json.dumps({"alpha": 1.0, "log_prior_test": [0.0, 1.0]}), encoding="utf-8")
-    with pytest.raises(ValueError):
+    from movierec.serving import ArtifactError
+
+    with pytest.raises(ArtifactError):
         Recommender(dst)
 
 

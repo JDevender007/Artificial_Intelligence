@@ -82,8 +82,14 @@ uv venv --python 3.13 .venv && uv pip install -r requirements.txt -r requirement
 pip install -r requirements-gpu.txt   # optional: faiss exact search; numpy is the fallback
 python scripts/run_experiment.py --config configs/ml1m.yaml           # all models x 3 seeds, resumable
 python scripts/run_experiment.py --config configs/smoke.yaml          # 1-minute synthetic run
-MOVIEREC_SERVE_DIR=outputs/ml1m/serve uvicorn movierec.service:app    # serve the seed-0 two-tower + prior
+python scripts/export_model.py --config configs/serve.yaml            # serving artifact + its own metrics (~90 s)
+uvicorn movierec.service:app                                          # reads MOVIEREC_SERVE_DIR (default artifacts/serve)
 pytest && ruff check . && python scripts/check_readme_numbers.py  # last one proves the tables above match reports/
+```
+
+```bash
+python scripts/export_model.py --config configs/serve.yaml   # artifacts/serve/ + measured metrics (~90 s on CPU)
+uvicorn movierec.service:app                                 # reads MOVIEREC_SERVE_DIR (default artifacts/serve)
 ```
 
 ```bash
@@ -91,6 +97,41 @@ curl "localhost:8000/recommend/1?k=10"
 curl -X POST localhost:8000/recommend/cold -H "content-type: application/json" \
      -d '{"gender":"F","age":25,"occupation":3,"liked_movie_ids":[1,2355,3114],"k":10}'
 ```
+
+## Serving
+
+The API is in `movierec.service` and the ranking it calls is in `movierec.serving` (so the mechanics
+are tested without HTTP). It serves **`two_tower_pp` seed 0** — the experiment's `serve_model` — from
+a 13 MB artifact directory that `scripts/export_model.py` builds and scores itself:
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process lives; never touches the artifact, so a bad volume cannot fail liveness |
+| `GET /ready` | 200 with the model version and checkpoint SHA-256 once loaded, 503 with the reason otherwise |
+| `GET /model` | model, prior weight, index kind, the measured metrics, dataset summary, library versions |
+| `GET /recommend/{user_id}?k=10` | top-k for a MovieLens user with a precomputed vector (1 ms/user) |
+| `POST /recommend/cold` | `{gender, age, occupation, liked_movie_ids, k}` → user tower on the fly, top-k |
+
+Three things worth knowing:
+
+- **The served artifact is measured, not assumed.** The export trains seed 0 with the committed
+  config, then ranks every test user *through the serving class* and writes `metrics.json`. On this
+  machine that gave recall@10 0.0614, recall@20 0.1000, NDCG@20 0.2086 — against the committed
+  seed-0 row (0.0638 / 0.1070 / 0.2198) and the 3-seed headline (0.062 ± 0.004 / 0.105 ± 0.002).
+  The rebuild is slightly weaker: `set_seed` fixes the initialisation, but cuDNN kernels are not
+  bit-reproducible across devices, so early stopping fired at epoch 1 instead of 2 and the
+  validation-chosen prior weight was 0.05 instead of 0.1. The card reports both; **no published
+  headline changed**.
+- **No confidence threshold, deliberately.** The scores are inner products between learned vectors,
+  not calibrated probabilities, and a cold user's scale differs from a warm one's. A cut-off would be
+  an unvalidated number, so the API returns top-k and rejects what it cannot answer (unknown user
+  404, bad age/occupation 422, `k` outside 1–100 422).
+- **The prior is exported, not recomputed.** `two_tower_pp` reranks with
+  `score + α·log1p(item count)`; the artifact carries α and the counts so the API reproduces the
+  ranking the report scored rather than a lookalike.
+
+Operating notes: [`docs/RUNBOOK.md`](docs/RUNBOOK.md). Served-vs-committed numbers, the cold-item
+limitation and the ethics of serving demographic features: [`MODEL_CARD.md`](MODEL_CARD.md).
 
 The results below come from a Kaggle run (`notebooks/kaggle_run.ipynb`, Tesla T4, torch 2.11.0+cu130, faiss 1.16.0, numpy 2.1.3, scipy 1.16.3, fastapi 0.141.1). The pins in `requirements.txt` are the versions in my local env; the Kaggle image versions differ slightly and are listed in [`reports/kaggle_t4/env.txt`](reports/kaggle_t4/env.txt).
 

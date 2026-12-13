@@ -1,5 +1,6 @@
 data/
 outputs/
+artifacts/
 *.pt
 *.faiss
 .venv/

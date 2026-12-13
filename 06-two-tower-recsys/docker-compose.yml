@@ -1,0 +1,18 @@
+# Local deployment. Build the artifact first (downloads MovieLens-1M if data/ is empty, trains
+# two_tower_pp seed 0, ~90 s on CPU):
+#   python scripts/export_model.py --config configs/serve.yaml
+#
+# The artifact is mounted, not baked in: it is 13 MB and rebuilding it inside the image would mean
+# shipping the dataset and a build stage for something that is not part of the code.
+services:
+  api:
+    build: .
+    image: movierec:local
+    ports:
+      - "8000:8000"
+    environment:
+      MOVIEREC_SERVE_DIR: /app/artifacts/serve
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts/serve:/app/artifacts/serve:ro
+    restart: "no"

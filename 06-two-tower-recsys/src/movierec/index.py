@@ -72,7 +72,7 @@ def benchmark(item_vecs: np.ndarray, queries: np.ndarray, k: int, hnsw_m: int, e
     if faiss_available():
         kinds += [("flat", None)] + [("hnsw", ef) for ef in ef_values]
     exact = ItemIndex(item_vecs, "numpy").search(queries, k)[1]
-    rows = []
+    rows: list[dict[str, float | str]] = []
     lat_q = queries[: min(n_latency, len(queries))]
     for kind, ef in kinds:
         t0 = time.perf_counter()

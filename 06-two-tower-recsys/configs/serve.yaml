@@ -1,0 +1,7 @@
+# Serving policy. The model, the seed, the split and the training loop all come from the committed
+# experiment config; only the serving-specific knobs live here.
+experiment: configs/ml1m.yaml
+model: two_tower_pp   # serve_model in configs/ml1m.yaml: the two-tower plus a validation-chosen prior
+seed: 0               # the seed the experiment exports to serve/
+ks: [10, 20, 50]
+out: artifacts/serve

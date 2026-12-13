@@ -121,7 +121,8 @@ def _build(cls: type, values: dict[str, Any]) -> Any:
         raise KeyError(f"unknown {cls.__name__} keys: {sorted(unknown)}")
     kwargs = {}
     for k, v in values.items():
-        default = known[k].default_factory() if callable(known[k].default_factory) else known[k].default
+        factory = getattr(known[k], "default_factory", None)
+        default = factory() if callable(factory) else known[k].default
         if is_dataclass(default) and isinstance(v, dict):
             v = _build(type(default), v)
         elif isinstance(default, float) and isinstance(v, str | int) and not isinstance(v, bool):

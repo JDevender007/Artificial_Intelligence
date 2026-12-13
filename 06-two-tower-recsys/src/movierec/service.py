@@ -1,33 +1,75 @@
-"""FastAPI recommendation service over the exported two-tower model and a FAISS (or NumPy) item index.
+"""HTTP service around the exported two-tower recommender.
 
-    uvicorn movierec.service:app --port 8000          # reads MOVIEREC_SERVE_DIR (default outputs/ml1m/serve)
+    uvicorn movierec.service:app --port 8000          # reads MOVIEREC_SERVE_DIR (default artifacts/serve)
 
-GET  /recommend/{user_id}?k=10   known MovieLens user: precomputed embedding (history up to the test period)
+GET  /health                     liveness only: never touches the artifact
+GET  /ready                      503 with the reason until the artifact loads
+GET  /model                      what is loaded: model, prior, metrics, checkpoint SHA-256
+GET  /recommend/{user_id}?k=10   known MovieLens user: precomputed embedding (history up to test)
 POST /recommend/cold             new user: gender/age/occupation + liked movie ids -> user tower on the fly
+
+The ranking itself lives in ``movierec.serving`` so it can be tested without HTTP. Scores are inner
+products, not probabilities: there is no confidence threshold to apply, and the model card says why.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
+import time
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-import numpy as np
-import torch
-from fastapi import FastAPI, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
+from . import __version__
 from .data import AGES, N_OCC
-from .index import ItemIndex, faiss_available
-from .models import load_two_tower
+from .serving import ArtifactError, InputError, Recommender
+
+DEFAULT_SERVE_DIR = Path(os.environ.get("MOVIEREC_SERVE_DIR", "artifacts/serve"))
+
+logger = logging.getLogger("movierec.service")
+
+
+class JsonFormatter(logging.Formatter):
+    """One JSON object per line."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, Any] = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(record.created)) + "Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "event": record.getMessage(),
+        }
+        for key, value in getattr(record, "fields", {}).items():
+            payload[key] = value
+        if record.exc_info:
+            payload["traceback"] = self.formatException(record.exc_info)
+        return json.dumps(payload, default=str)
+
+
+def configure_logging(level: str = "INFO") -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(level)
 
 
 class ColdUser(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     gender: Literal["F", "M"]
     age: int = Field(description=f"MovieLens age code, one of {AGES}")
-    occupation: int = Field(ge=0, lt=N_OCC)
-    liked_movie_ids: list[int] = Field(default_factory=list, max_length=200)
+    occupation: int = Field(ge=0, lt=N_OCC, description=f"MovieLens occupation code, 0..{N_OCC - 1}")
+    liked_movie_ids: list[int] = Field(default_factory=list, max_length=200,
+                                       description="raw MovieLens movie ids; unknown ids are ignored")
     k: int = Field(default=10, ge=1, le=100)
 
 
@@ -41,108 +83,136 @@ class Item(BaseModel):
 class Recommendation(BaseModel):
     user: str
     index: str
+    model_version: str
     items: list[Item]
 
 
-class Recommender:
-    """Loads ``serve_dir`` once; the API and the demo script both use it.
+class HealthResponse(BaseModel):
+    status: Literal["ok"]
+    version: str
+    uptime_s: float
 
-    If the exported model carried an inference popularity prior (``prior.json``), every candidate list is
-    reranked with ``score + alpha * log1p(item count)`` over a wider candidate set, which is the same
-    arithmetic the experiment scored. Without the file the behaviour is exactly the plain dot product.
-    """
 
-    def __init__(self, serve_dir: str | Path) -> None:
-        d = Path(serve_dir)
-        meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-        self.item_raw = np.array(meta["item_raw"])
-        self.titles, self.genres = meta["titles"], meta["genres"]
-        self.item_of = {int(r): n for n, r in enumerate(self.item_raw)}
-        self.user_of = {int(r): n for n, r in enumerate(meta["user_raw"])}
-        self.seen = {int(u): set(v) for u, v in meta["seen"].items()}
-        self.user_vecs = np.load(d / "user_vecs.npy")
-        self.index = ItemIndex(np.load(d / "item_vecs.npy"), "flat" if faiss_available() else "numpy")
-        self.model = load_two_tower(torch.load(d / "two_tower.pt", map_location="cpu", weights_only=True))
-        self.history_len = self.model.cfg.history_len
-        self.prior_alpha, self.log_prior = 0.0, None
-        prior_path = d / "prior.json"
-        if prior_path.exists():
-            prior = json.loads(prior_path.read_text(encoding="utf-8"))
-            lp = np.asarray(prior["log_prior_test"], dtype=np.float32)
-            if lp.shape[0] != len(self.item_raw):
-                raise ValueError("prior.json does not match the item list")
-            self.prior_alpha, self.log_prior = float(prior["alpha"]), lp
+class ReadyResponse(BaseModel):
+    status: Literal["ready"]
+    model_version: str
+    checkpoint_sha256: str
+    items: int
+    users: int
+    index: str
 
-    def _recommend(self, vec: np.ndarray, k: int, seen: set[int]) -> list[tuple[int, float]]:
-        """Top-k with seen items removed, reranked with the popularity prior when one was exported."""
-        if not self.prior_alpha:
-            return self.index.recommend(vec, k, seen)
-        assert self.log_prior is not None
-        n = min(len(self.item_raw), max(k * 8, 50))  # reranking needs a wider pool than k
-        hits = self.index.recommend(vec, n, seen)
-        if not hits:
-            return hits
-        idx = np.array([i for i, _ in hits])
-        score = np.array([s for _, s in hits], dtype=np.float32) + self.prior_alpha * self.log_prior[idx]
-        order = np.argsort(-score, kind="stable")[:k]
-        return [(int(idx[j]), float(score[j])) for j in order]
 
-    def _items(self, hits: list[tuple[int, float]]) -> list[Item]:
-        return [Item(movie_id=int(self.item_raw[i]), title=self.titles[i], genres=self.genres[i], score=s)
+def create_app(serve_dir: str | Path | None = None, recommender: Recommender | None = None) -> FastAPI:
+    directory = Path(serve_dir) if serve_dir is not None else DEFAULT_SERVE_DIR
+    started = time.monotonic()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
+        if getattr(app.state, "rec", None) is None:
+            try:
+                app.state.rec = Recommender(directory)
+                logger.info("artifact loaded", extra={"fields": {
+                    "path": str(directory), "items": len(app.state.rec.item_raw),
+                    "users": len(app.state.rec.user_of), "prior_alpha": app.state.rec.prior_alpha}})
+            except ArtifactError as exc:
+                app.state.rec, app.state.load_error = None, str(exc)
+                logger.error("artifact not loaded", extra={"fields": {"path": str(directory), "error": str(exc)}})
+        yield
+
+    app = FastAPI(
+        title="movierec",
+        version=__version__,
+        summary="MovieLens-1M top-k retrieval with a two-tower model, hit through an exact or FAISS index.",
+        lifespan=lifespan,
+    )
+    app.state.rec = recommender
+    app.state.load_error = "" if recommender is not None else None
+
+    @app.middleware("http")
+    async def log_request(request: Request, call_next: Any) -> Response:
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        current = getattr(app.state, "rec", None)
+        response.headers["x-request-id"] = request_id
+        response.headers["x-model-version"] = str(getattr(current, "model_version", "unloaded"))
+        logger.info("request", extra={"fields": {
+            "request_id": request_id, "method": request.method, "path": request.url.path,
+            "status": response.status_code, "duration_ms": round((time.perf_counter() - t0) * 1000, 2)}})
+        return response
+
+    def require_rec() -> Recommender:
+        current = getattr(app.state, "rec", None)
+        if current is None:
+            raise HTTPException(status_code=503,
+                                detail=f"model not loaded: {getattr(app.state, 'load_error', '') or 'unknown reason'}")
+        return current
+
+    def to_items(rec: Recommender, hits: list[tuple[int, float]]) -> list[Item]:
+        return [Item(movie_id=int(rec.item_raw[i]), title=rec.titles[i], genres=rec.genres[i], score=round(s, 6))
                 for i, s in hits]
 
-    def for_user(self, user_id: int, k: int) -> list[Item]:
-        if user_id not in self.user_of:
-            raise KeyError(user_id)
-        u = self.user_of[user_id]
-        return self._items(self._recommend(self.user_vecs[u], k, self.seen.get(u, set())))
+    @app.get("/health", response_model=HealthResponse)
+    def health() -> HealthResponse:
+        return HealthResponse(status="ok", version=__version__, uptime_s=round(time.monotonic() - started, 3))
 
-    @torch.no_grad()
-    def for_cold_user(self, req: ColdUser) -> list[Item]:
-        if req.age not in AGES:
-            raise ValueError(f"age must be one of {AGES}")
-        liked = [self.item_of[m] for m in req.liked_movie_ids if m in self.item_of][-self.history_len:]
-        hist = torch.full((1, self.history_len), -1, dtype=torch.long)
-        if liked:
-            hist[0, -len(liked):] = torch.tensor(liked)
-        feat = torch.tensor([[int(req.gender == "M"), AGES.index(req.age), req.occupation]])
-        uid = torch.tensor([self.model.n_users])  # "unknown user" id
-        q = self.model.user_vec(uid, feat, hist).numpy()[0]
-        return self._items(self._recommend(q, req.k, set(liked)))
+    @app.get("/ready", response_model=ReadyResponse)
+    def ready() -> ReadyResponse:
+        rec = require_rec()
+        return ReadyResponse(status="ready", model_version=rec.model_version,
+                             checkpoint_sha256=rec.checkpoint_sha256, items=len(rec.item_raw),
+                             users=len(rec.user_of), index=rec.index.kind)
 
-
-def create_app(serve_dir: str | Path | None = None) -> FastAPI:
-    serve_dir = serve_dir or os.environ.get("MOVIEREC_SERVE_DIR", "outputs/ml1m/serve")
-    app = FastAPI(title="movierec", version="0.1.0")
-    state: dict[str, Any] = {}
-
-    def rec() -> Recommender:
-        if "rec" not in state:
-            state["rec"] = Recommender(serve_dir)
-        return state["rec"]
-
-    @app.get("/health")
-    def health() -> dict[str, Any]:
-        r = rec()
-        return {"status": "ok", "items": len(r.item_raw), "users": len(r.user_of), "index": r.index.kind}
+    @app.get("/model")
+    def describe() -> dict[str, Any]:
+        rec = require_rec()
+        return {
+            "model_version": rec.model_version,
+            "checkpoint_sha256": rec.checkpoint_sha256,
+            "items": len(rec.item_raw),
+            "users": len(rec.user_of),
+            "index": rec.index.kind,
+            "dim": int(rec.index.vecs.shape[1]),
+            "history_len": rec.history_len,
+            "prior_alpha": rec.prior_alpha,
+            "metrics": rec.metrics,
+            **rec.metadata,
+        }
 
     @app.get("/recommend/{user_id}", response_model=Recommendation)
-    def recommend(user_id: int, k: int = Query(10, ge=1, le=100)) -> Recommendation:
-        r = rec()
+    def recommend(user_id: int, k: int = Query(10, ge=1, le=100),
+                  x_request_id: Annotated[str | None, Header(alias="x-request-id")] = None) -> Recommendation:
+        rec = require_rec()
         try:
-            items = r.for_user(user_id, k)
+            hits = rec.recommend_indices(user_id, k)
         except KeyError:
             raise HTTPException(404, f"unknown user {user_id}; use POST /recommend/cold") from None
-        return Recommendation(user=str(user_id), index=r.index.kind, items=items)
+        except InputError as exc:
+            raise HTTPException(422, str(exc)) from None
+        logger.info("recommend", extra={"fields": {
+            "request_id": x_request_id or "-", "user": user_id, "k": k,
+            "top": int(rec.item_raw[hits[0][0]]) if hits else None}})
+        return Recommendation(user=str(user_id), index=rec.index.kind, model_version=rec.model_version,
+                              items=to_items(rec, hits))
 
     @app.post("/recommend/cold", response_model=Recommendation)
-    def recommend_cold(req: ColdUser) -> Recommendation:
-        r = rec()
+    def recommend_cold(body: ColdUser,
+                       x_request_id: Annotated[str | None, Header(alias="x-request-id")] = None) -> Recommendation:
+        rec = require_rec()
         try:
-            items = r.for_cold_user(req)
-        except ValueError as e:
-            raise HTTPException(422, str(e)) from None
-        return Recommendation(user="cold", index=r.index.kind, items=items)
+            hits = rec.recommend_cold(body.gender, body.age, body.occupation, body.liked_movie_ids, body.k)
+        except InputError as exc:
+            raise HTTPException(422, str(exc)) from None
+        logger.info("recommend_cold", extra={"fields": {
+            "request_id": x_request_id or "-", "k": body.k, "liked": len(body.liked_movie_ids),
+            "top": int(rec.item_raw[hits[0][0]]) if hits else None}})
+        return Recommendation(user="cold", index=rec.index.kind, model_version=rec.model_version,
+                              items=to_items(rec, hits))
+
+    @app.exception_handler(ArtifactError)
+    def artifact_error(_: Request, exc: ArtifactError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     return app
 

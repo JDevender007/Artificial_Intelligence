@@ -10,7 +10,7 @@ import copy
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import asdict
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import torch
@@ -202,7 +202,10 @@ class TwoTower(nn.Module):
         f_id, f_items = iid.reshape(-1), items.reshape(-1)
         parts = [self.item_id(f_id)]
         if self.cfg.use_features:
-            parts += [self.genre(self.item_genres[f_items]), self.year(self.item_year[f_items])]
+            # buffers are looked up through nn.Module.__getattr__, which mypy types as Tensor | Module
+            genres = cast(torch.Tensor, self.item_genres)
+            years = cast(torch.Tensor, self.item_year)
+            parts += [self.genre(genres[f_items]), self.year(years[f_items])]
         out = F.normalize(self.item_mlp(torch.cat(parts, -1)), dim=-1)
         return out.reshape(*lead, self.cfg.dim)
 
