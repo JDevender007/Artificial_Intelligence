@@ -111,6 +111,43 @@ python scripts/predict.py --run outputs/banking77 --model distilbert_cw --thresh
 python scripts/predict.py --run outputs/banking77 --model blend --threshold 0.5 "my card still hasn't come"
 ```
 
+## Serving
+
+`textclf.api` puts the router behind HTTP. It serves the **linear baseline**, not the headline
+blend: the DistilBERT weights live in a Kaggle output and are not in git, so serving them would
+mean shipping something nobody can rebuild. The linear model trains here in ~4 minutes and
+measures itself.
+
+```bash
+pip install -r requirements-serve.txt
+python scripts/export_model.py --config configs/serve.yaml   # artifacts/model.joblib + metrics.json
+uvicorn textclf.api:app --port 8000
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process is alive — never touches the model, so a bad artifact cannot cause a restart loop |
+| `GET /ready` | 200 with the model version once the artifact loads, 503 with the reason otherwise, plus pickle-version warnings |
+| `GET /model` | label list, threshold, measured metrics, dataset SHA-256, library versions |
+| `POST /predict` | `{"texts": [...], "top_k": 3, "threshold": 0.78}` → intent, confidence, alternatives and `route: auto\|human` |
+
+Decisions worth knowing about:
+
+- **The threshold is the product.** It is chosen on validation by maximising accuracy on
+  auto-routed messages subject to routing at least 75% of them, then measured once on test:
+  **76.2% coverage at 0.984 accuracy**, with 23.8% handed to a human. The rule is in
+  `configs/serve.yaml` and ran before the test split was touched; without a coverage constraint
+  it would route three easy messages and claim 100%.
+- **Served ≠ published.** Measured here: macro-F1 0.9126, accuracy 0.9123, ECE 0.0632 — the same
+  TF-IDF baseline as `reports/baselines_local/`, and 0.0215 below the 0.9341 blend. The service
+  says this in `/model` and in [`MODEL_CARD.md`](MODEL_CARD.md).
+- **No text is logged.** The request log records counts, predicted intents and route decisions.
+  Customer messages can contain account details.
+- **No artifact is committed** — it is a pickle of the pinned environment and is rebuilt by the
+  export script. `requirements-serve.txt` pins scikit-learn to the version it was built with.
+
+Operating notes are in [`docs/RUNBOOK.md`](docs/RUNBOOK.md).
+
 ## Results
 
 Test set (3,080 messages), mean ± std over seeds 0, 1, 2 (ddof=1). Single models below, best single model in bold; the blend that beats all of them is in the next subsection. All rows come from one Kaggle run (Tesla T4, transformers 5.20.2, torch 2.11.0+cu130; see [`reports/kaggle_t4/env.txt`](reports/kaggle_t4/env.txt)). Raw tables: [`reports/kaggle_t4/`](reports/kaggle_t4/). The laptop baseline run in [`reports/baselines_local/`](reports/baselines_local/) gives identical TF-IDF numbers.

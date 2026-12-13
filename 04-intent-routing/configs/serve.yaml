@@ -1,0 +1,13 @@
+# Serving policy for the intent router. The model itself is the committed linear baseline, so its
+# hyper-parameters and split come from configs/banking77.yaml (reusing them is the point: the
+# served model must be the one the repository can rebuild).
+experiment: configs/banking77.yaml
+
+# The routing threshold is chosen on VALIDATION, before the test split is touched, by this rule:
+# maximise accuracy on the auto-routed messages subject to routing at least this share of them.
+# Coverage is the constraint, not an outcome: without it the rule would happily route 3 easy
+# messages and claim 100% accuracy.
+min_coverage: 0.75
+threshold_grid: {start: 0.05, stop: 0.96, step: 0.01}
+
+out: artifacts

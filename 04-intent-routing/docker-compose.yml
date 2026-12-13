@@ -1,0 +1,14 @@
+# Local deployment. Build the artifact first (CPU, ~4 min: the C grid is the cost):
+#   python scripts/export_model.py --config configs/serve.yaml
+services:
+  api:
+    build: .
+    image: intent-routing:local
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_ARTIFACT: /app/artifacts/model.joblib
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"
