@@ -1,0 +1,11 @@
+# The serving artifact for the tuned inventory policies (src/rlinv/service.py). There are no weights to
+# export: the tuned parameters are copied from the committed run, the weekday reorder levels are derived
+# from the environment's own demand model, and the 50 held-out episodes are re-run through the served
+# path to prove the committed numbers still reproduce.
+#
+#   python scripts/export_model.py --config configs/serve.yaml
+name: serve
+output_dir: artifacts
+committed_results: reports/kaggle_cpu/results.json
+final_seed_base: 100000
+final_episodes: 50

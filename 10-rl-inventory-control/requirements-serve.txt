@@ -1,0 +1,12 @@
+# Serving pins for the tuned inventory policies. No torch and no stable-baselines3: the RL agents are not
+# served (their weights were never committed), and the winning policy needs none. What the request path
+# imports is numpy + scipy (Poisson weekday levels) + gymnasium (the simulator) + pyyaml (serve config).
+# httpx is what fastapi's TestClient uses; it is not imported by the request path.
+numpy==2.5.2
+scipy==1.18.0
+gymnasium==1.3.0
+pyyaml==6.0.3
+fastapi==0.139.1
+uvicorn==0.51.0
+pydantic==2.13.4
+httpx==0.28.1

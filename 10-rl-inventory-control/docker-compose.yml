@@ -1,0 +1,15 @@
+# Local deployment. Build the artifact first (about a second; no downloads, it re-runs 150 simulated
+# episodes): python scripts/export_model.py --config configs/serve.yaml
+services:
+  api:
+    build: .
+    image: inventory-policy:local
+    ports:
+      - "8000:8000"
+    environment:
+      RLINV_ARTIFACT: /app/artifacts
+      LOG_LEVEL: INFO
+    volumes:
+      # Read-only: the service never writes the artifact, and a read-only mount makes that structural.
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"
