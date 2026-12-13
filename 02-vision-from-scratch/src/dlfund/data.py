@@ -62,6 +62,8 @@ def build_transforms(dataset: str, model: str, augment: bool, train: bool,
         if dataset == "mnist":
             ops.append(transforms.Grayscale(num_output_channels=3))
         ops.append(transforms.Resize(resnet_img_size, antialias=True))
+        mean: tuple[float, ...]
+        std: tuple[float, ...]
         mean, std = IMAGENET
     else:
         mean, std = STATS[dataset]
@@ -97,7 +99,8 @@ def get_datasets(cfg: DataConfig, model: str) -> tuple[Dataset, Dataset, Dataset
     test = _raw(cfg.dataset, root, False, tf_eval)
 
     val_size = cfg.val_size if cfg.dataset != "fake" else 100
-    tr_idx, va_idx = split_indices(len(full_train), val_size, cfg.split_seed)
+    n_train = len(full_train)  # type: ignore[arg-type]  # every torchvision dataset is Sized
+    tr_idx, va_idx = split_indices(n_train, val_size, cfg.split_seed)
     if cfg.limit_train is not None:
         tr_idx = tr_idx[: cfg.limit_train]
 

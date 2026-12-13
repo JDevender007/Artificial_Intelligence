@@ -114,6 +114,45 @@ The final cell **deletes** `data/` and every `checkpoints/` directory before zip
 
 Reproducibility: `set_seed` seeds Python, NumPy and torch, and DataLoader workers are seeded through a generator. GPU runs use `cudnn.benchmark=True` for speed, so repeat runs agree to within about 0.1–0.3 accuracy points, not bit-for-bit. Set `deterministic=true` for bit-exact runs (slower). The test `test_same_seed_same_result` checks exact reproducibility on CPU.
 
+## Serving
+
+A trained checkpoint can be served over HTTP (`dlfund.api`). Training stays on the GPU; the
+export step is CPU-only and packages weights + config + provenance into one bundle:
+
+```bash
+pip install -r requirements-serve.txt
+python scripts/export_model.py \
+    --checkpoint outputs/cifar10/checkpoints/<run>/best.pt \
+    --model cnn --dataset cifar10 --metrics outputs/cifar10/<run>.json
+uvicorn dlfund.api:app --port 8000
+```
+
+| endpoint | answers |
+|---|---|
+| `GET /health` | 200 while the process is alive — never touches the model, so a missing checkpoint cannot cause a restart loop |
+| `GET /ready` | 200 with the model version once the bundle loads, 503 with the reason otherwise |
+| `GET /model` | architecture, dataset, classes, input size, checkpoint SHA-256 and the training run's metrics |
+| `POST /predict` | `{"images": ["<base64 PNG/JPEG>"], "top_k": 3}` → ranked labels, max 8 images per call |
+
+Decisions worth knowing about:
+
+- **The bundle, not the checkpoint, is the artifact.** `best.pt` is a bare `state_dict`
+  (all a resume needs); rebuilding it requires the architecture and input size, so exporting
+  writes them next to the weights. Pointing the service at a raw `best.pt` fails loudly.
+- **Preprocessing is imported from training.** `ImageClassifier` calls the same
+  `build_transforms(..., train=False)` the evaluation loader uses, so there is no second,
+  drifting copy of the normalisation.
+- **No weights are committed** (`artifacts/` is gitignored). `scripts/export_model.py` copies
+  the metrics JSON from the run that produced the checkpoint and never invents a number; the
+  tests build a random-weight bundle because the HTTP contract, not the accuracy, is what CI
+  can check without 170 MB of CIFAR-10.
+- The image is CPU-only (`libgomp` not needed here; torch CPU wheels), and `docker compose up
+  --build` runs it against a mounted `./artifacts`.
+
+Operating notes (deploy, rollback, alerts, failure modes) are in
+[`docs/RUNBOOK.md`](docs/RUNBOOK.md); intended use and the out-of-scope list are in
+[`MODEL_CARD.md`](MODEL_CARD.md).
+
 ## Results
 
 Real runs on a Kaggle T4, test set, mean ± std over seeds 0, 1, 2. The committed snapshot is [`reports/kaggle_t4/results.md`](reports/kaggle_t4/results.md) and the raw kernel logs sit next to it in [`reports/kaggle_t4/`](reports/kaggle_t4/). Nothing is typed in by hand.

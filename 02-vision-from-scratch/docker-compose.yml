@@ -1,0 +1,14 @@
+# Local deployment. The checkpoint has to exist first: training needs a GPU, so this repo does
+# not ship weights. Mount a bundle built by scripts/export_model.py into ./artifacts.
+services:
+  api:
+    build: .
+    image: vision-from-scratch:local
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_ARTIFACT: /app/artifacts/model.pt
+      LOG_LEVEL: INFO
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: "no"

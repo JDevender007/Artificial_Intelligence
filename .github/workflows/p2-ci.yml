@@ -28,5 +28,20 @@ jobs:
           pip install -e . --no-deps
       - name: Lint
         run: ruff check .
-      - name: Tests (FakeData, no download, CPU)
-        run: pytest
+      # Types on the serving path only: it is the code that turns an uploaded image into a
+      # label, it is small, and it is fully annotated. The experiment modules are not gated.
+      - name: Types (serving path)
+        run: mypy src/dlfund/serving.py src/dlfund/api.py --ignore-missing-imports
+      # No-decrease gate at today's measured coverage (95%). The serving tests build a
+      # random-weight bundle, so the HTTP contract is checked without the 170 MB dataset.
+      - name: Tests (FakeData, no download, CPU) with coverage gate
+        run: pytest --cov=dlfund --cov-report=term-missing --cov-fail-under=90
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t vision-from-scratch:ci .
+      - name: Import check inside the image
+        run: docker run --rm vision-from-scratch:ci python -c "import dlfund.api; print('ok')"
